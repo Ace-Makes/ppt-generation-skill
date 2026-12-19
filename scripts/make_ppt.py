@@ -24,7 +24,19 @@ THEMES = {
     "premium_light": dict(bg=(0xFD,0xFB,0xF6), ink=(0x2B,0x21,0x18), accent=(0xD9,0x6C,0x1E),
                   gold=(0xB8,0x8A,0x1E), muted=(0x8A,0x7A,0x68), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
-                  chart=[(0xD9,0x6C,0x1E),(0xC9,0xA2,0x27),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99)]),
+                  chart=[(0xD9,0x6C,0x1E),(0xC9,0xA2,0x27),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99),(0xC8,0xB8,0xA0)]),
+    "fresh_green": dict(bg=(0xF7,0xFA,0xF4), ink=(0x1E,0x2E,0x22), accent=(0x2E,0x7D,0x4F),
+                  gold=(0x8A,0xB8,0x4A), muted=(0x6E,0x7F,0x72), card=(0xFF,0xFF,0xFF),
+                  on_accent=(0xFF,0xFF,0xFF),
+                  chart=[(0x2E,0x7D,0x4F),(0x8A,0xB8,0x4A),(0xD9,0xA4,0x41),(0x5B,0x7C,0x99),(0xA8,0xB8,0xA0)]),
+    "blue_business": dict(bg=(0xF6,0xF8,0xFB), ink=(0x1C,0x28,0x38), accent=(0x1F,0x5C,0x99),
+                  gold=(0x4A,0x90,0xC4), muted=(0x6E,0x7C,0x8C), card=(0xFF,0xFF,0xFF),
+                  on_accent=(0xFF,0xFF,0xFF),
+                  chart=[(0x1F,0x5C,0x99),(0x4A,0x90,0xC4),(0x7A,0x9B,0x57),(0xD9,0xA4,0x41),(0xA8,0xB4,0xC0)]),
+    "red_brown": dict(bg=(0xFB,0xF7,0xF4), ink=(0x33,0x1E,0x18), accent=(0xA6,0x34,0x1F),
+                  gold=(0xC4,0x7A,0x3A), muted=(0x8C,0x74,0x68), card=(0xFF,0xFF,0xFF),
+                  on_accent=(0xFF,0xFF,0xFF),
+                  chart=[(0xA6,0x34,0x1F),(0xC4,0x7A,0x3A),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99),(0xB8,0xA8,0x98)]),
 }
 T = None
 def C(key): return RGBColor(*T[key])
@@ -197,25 +209,6 @@ def bullets(prs, d, page):
 
 def chart(prs, d, page):
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
-    if d.get("chart") == "donut":
-        # structure bars drawn with shapes: doughnut charts render unreliably in WPS
-        vals = d["series"][0]["values"]; cats = d["categories"]; total = sum(vals)
-        if d.get("center_label"):
-            box(s, 0.7, 2.3, 7.6, 0.75, d["center_label"], 40, "accent", bold=True)
-            box(s, 0.72, 3.12, 7.6, 0.4, d.get("center_sub", ""), 14, "muted")
-        y = 3.85
-        for i, (c, v) in enumerate(zip(cats, vals)):
-            pct = v / total * 100
-            box(s, 0.7, y, 2.2, 0.42, c, 16, "ink", bold=True)
-            box(s, 5.9, y, 2.4, 0.42, f"{v:g} 吨 · {pct:.1f}%", 15, "accent", bold=True,
-                align=PP_ALIGN.RIGHT)
-            rect(s, 0.7, y + 0.46, 7.6, 0.34, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
-            bar = rect(s, 0.7, y + 0.46, max(0.34, 7.6 * v / total), 0.34,
-                       RGBColor(*T["chart"][i % len(T["chart"])]), shape=MSO_SHAPE.ROUNDED_RECTANGLE)
-            bar.shadow.inherit = False
-            y += 1.02
-        _insight_panel(s, d)
-        return
     cd = CategoryChartData(); cd.categories = d["categories"]
     for ser in d["series"]:
         cd.add_series(ser["name"], ser["values"])
@@ -415,22 +408,48 @@ def chart_insight(prs, d, page):
     """Chart left + structured analysis panel right — department-report style."""
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
     if d.get("chart") == "donut":
-        # structure bars drawn with shapes: doughnut charts render unreliably in WPS
+        # donut drawn as high-res PNG (PIL): native doughnut/block-arc render broken in WPS
+        from PIL import Image, ImageDraw
         vals = d["series"][0]["values"]; cats = d["categories"]; total = sum(vals)
+        S = 1400; img = Image.new("RGBA", (S, S), (0, 0, 0, 0)); dr = ImageDraw.Draw(img)
+        ang = -90.0
+        for i, v in enumerate(vals):
+            sweep = 360.0 * v / total
+            dr.pieslice([30, 30, S - 30, S - 30], ang, ang + sweep,
+                        fill=T["chart"][i % len(T["chart"])] + (255,))
+            ang += sweep
+        hole = int(S * 0.30)
+        dr.ellipse([S//2 - hole, S//2 - hole, S//2 + hole, S//2 + hole], fill=(0, 0, 0, 0))
+        # punch hole via alpha mask
+        mask = Image.new("L", (S, S), 0); md = ImageDraw.Draw(mask)
+        md.ellipse([30, 30, S - 30, S - 30], fill=255)
+        md.ellipse([S//2 - hole, S//2 - hole, S//2 + hole, S//2 + hole], fill=0)
+        img.putalpha(mask)
+        # white separators
+        import math
+        ang = -90.0
+        for v in vals:
+            sweep = 360.0 * v / total
+            for a in (ang, ang + sweep):
+                x1 = S//2 + hole * math.cos(math.radians(a)); y1 = S//2 + hole * math.sin(math.radians(a))
+                x2 = S//2 + (S//2 - 30) * math.cos(math.radians(a)); y2 = S//2 + (S//2 - 30) * math.sin(math.radians(a))
+                dr.line([x1, y1, x2, y2], fill=(253, 251, 246, 255), width=10)
+            ang += sweep
+        path = "/tmp/donut_%d.png" % page
+        img.save(path)
+        s.shapes.add_picture(path, Inches(1.15), Inches(2.25), Inches(4.1), Inches(4.1))
         if d.get("center_label"):
-            box(s, 0.7, 2.3, 7.6, 0.75, d["center_label"], 40, "accent", bold=True)
-            box(s, 0.72, 3.12, 7.6, 0.4, d.get("center_sub", ""), 14, "muted")
-        y = 3.85
+            box(s, 2.2, 3.98, 2.0, 0.55, d["center_label"], 23, "accent", bold=True,
+                align=PP_ALIGN.CENTER)
+            if d.get("center_sub"):
+                box(s, 2.2, 4.54, 2.0, 0.35, d["center_sub"], 12, "muted", align=PP_ALIGN.CENTER)
+        ly = 2.75
         for i, (c, v) in enumerate(zip(cats, vals)):
-            pct = v / total * 100
-            box(s, 0.7, y, 2.2, 0.42, c, 16, "ink", bold=True)
-            box(s, 5.9, y, 2.4, 0.42, f"{v:g} 吨 · {pct:.1f}%", 15, "accent", bold=True,
-                align=PP_ALIGN.RIGHT)
-            rect(s, 0.7, y + 0.46, 7.6, 0.34, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
-            bar = rect(s, 0.7, y + 0.46, max(0.34, 7.6 * v / total), 0.34,
-                       RGBColor(*T["chart"][i % len(T["chart"])]), shape=MSO_SHAPE.ROUNDED_RECTANGLE)
-            bar.shadow.inherit = False
-            y += 1.02
+            rect(s, 5.75, ly + 0.06, 0.3, 0.3, RGBColor(*T["chart"][i % len(T["chart"])]),
+                 shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            box(s, 6.18, ly, 2.5, 0.42, c, 17, "ink", bold=True)
+            box(s, 6.18, ly + 0.42, 2.5, 0.4, f"{v:g} 吨 · {v/total*100:.1f}%", 15, "accent", bold=True)
+            ly += 1.18
         _insight_panel(s, d)
         return
     cd = CategoryChartData(); cd.categories = d["categories"]
@@ -550,32 +569,73 @@ def bento(prs, d, page):
         box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
 
 def hero_cards(prs, d, page):
-    """One headline metric band on top, equal sub-metric cards below."""
+    """One headline metric band on top, equal sub-metric cards below; all content centered."""
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
     hero = d["hero"]
     band = gradient_rect(s, 0.7, 2.15, 11.93, 1.95, T["accent"], T["gold"],
                          shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+    band.adjustments[0] = 0.07
     add_shadow(band)
-    box(s, 1.15, 2.38, 4.6, 1.05, hero["value"], 56, RGBColor(0xFF, 0xFF, 0xFF), bold=True)
-    box(s, 1.18, 3.58, 4.6, 0.4, hero["label"], 17, RGBColor(0xFF, 0xFF, 0xFF), bold=True)
-    gradient_rect(s, 5.95, 2.5, 0.035, 1.25, RGBColor(0xFF, 0xF3, 0xE2), RGBColor(0xFF, 0xF3, 0xE2))
-    y = 2.52
-    for line in hero.get("lines", []):
-        head, _, rest = line.partition("：")
-        box(s, 6.35, y, 6.0, 0.45, line, 17, RGBColor(0xFF, 0xFF, 0xFF), bold=False)
+    box(s, 0.95, 2.42, 4.4, 1.0, hero["value"], 54, RGBColor(0xFF, 0xFF, 0xFF),
+        bold=True, align=PP_ALIGN.CENTER)
+    box(s, 0.95, 3.5, 4.4, 0.4, hero["label"], 17, RGBColor(0xFF, 0xFF, 0xFF),
+        bold=True, align=PP_ALIGN.CENTER)
+    gradient_rect(s, 5.6, 2.5, 0.035, 1.25, RGBColor(0xFF, 0xF3, 0xE2), RGBColor(0xFF, 0xF3, 0xE2))
+    lines = hero.get("lines", [])
+    y = 3.125 - 0.26 * len(lines)
+    for line in lines:
+        box(s, 6.0, y, 6.3, 0.45, line, 17, RGBColor(0xFF, 0xFF, 0xFF))
         y += 0.52
     cards = d["cards"]; n = len(cards)
     cw = (11.93 - 0.28 * (n - 1)) / n
     for i, c in enumerate(cards):
         x = 0.7 + i * (cw + 0.28)
-        add_shadow(rect(s, x, 4.38, cw, 1.95, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
-        gradient_rect(s, x + 0.28, 4.66, 0.5, 0.08, T["accent"], T["gold"])
-        box(s, x + 0.26, 4.86, cw - 0.52, 0.75, c["value"], 34, "accent", bold=True)
-        box(s, x + 0.28, 5.62, cw - 0.52, 0.4, c["label"], 15.5, "ink", bold=True)
+        card = rect(s, x, 4.38, cw, 1.95, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+        card.adjustments[0] = 0.08
+        add_shadow(card)
+        gradient_rect(s, x + cw / 2 - 0.25, 4.62, 0.5, 0.08, T["accent"], T["gold"])
+        box(s, x + 0.15, 4.82, cw - 0.3, 0.75, c["value"], 34, "accent", bold=True,
+            align=PP_ALIGN.CENTER)
+        box(s, x + 0.15, 5.58, cw - 0.3, 0.4, c["label"], 15.5, "ink", bold=True,
+            align=PP_ALIGN.CENTER)
         if c.get("sub"):
-            box(s, x + 0.28, 5.98, cw - 0.52, 0.35, c["sub"], 12.5, "muted")
+            box(s, x + 0.15, 5.94, cw - 0.3, 0.35, c["sub"], 12.5, "muted",
+                align=PP_ALIGN.CENTER)
     if d.get("note"):
         box(s, 0.7, 6.58, 11.93, 0.45, d["note"], 13, "muted")
+
+def toc(prs, d, page):
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    items = d["items"]; n = len(items)
+    cw = (11.93 - 0.28 * (n - 1)) / n
+    for i, it in enumerate(items):
+        x = 0.7 + i * (cw + 0.28)
+        card = rect(s, x, 2.6, cw, 3.6, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+        card.adjustments[0] = 0.06
+        add_shadow(card)
+        circ = gradient_rect(s, x + cw/2 - 0.42, 3.0, 0.84, 0.84, T["accent"], T["gold"], shape=MSO_SHAPE.OVAL)
+        tf = circ.text_frame; tf.word_wrap = False
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER; p.text = str(i + 1)
+        for r in p.runs:
+            r.font.name = FONT; r.font.size = Pt(30); r.font.bold = True
+            r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        box(s, x + 0.15, 4.15, cw - 0.3, 0.9, it["head"], 19, "ink", bold=True,
+            align=PP_ALIGN.CENTER, spacing=1.25)
+        box(s, x + 0.2, 5.15, cw - 0.4, 0.8, it.get("sub", ""), 13, "muted",
+            align=PP_ALIGN.CENTER, spacing=1.3)
+
+def section(prs, d, page):
+    s = blank(prs)
+    if d.get("image") and os.path.exists(d["image"]):
+        s.shapes.add_picture(d["image"], 0, 0, W, H)
+        alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), 68, shape=MSO_SHAPE.RECTANGLE)
+    box(s, 0.9, 2.35, 3.2, 1.6, d.get("num", ""), 84, RGBColor(0xE8, 0xC9, 0x8F), bold=True)
+    gradient_rect(s, 0.95, 4.05, 0.85, 0.09, T["accent"], T["gold"])
+    box(s, 0.9, 4.35, 11.5, 1.0, d["title"], 40, "ink", bold=True)
+    if d.get("subtitle"):
+        box(s, 0.92, 5.45, 11.5, 0.55, d["subtitle"], 17, "muted")
+    gradient_rect(s, 0, 7.42, 13.33, 0.08, T["accent"], T["gold"])
 
 
 def compare(prs, d, page):
@@ -690,10 +750,23 @@ def closing(prs, d):
     s = blank(prs)
     if d.get("image") and os.path.exists(d["image"]):
         s.shapes.add_picture(d["image"], 0, 0, W, H)
-    rect(s, 6.32, 2.62, 0.7, 0.09, "accent")
-    box(s, 0.9, 2.95, 11.53, 1.1, d["title"], 42, "ink", bold=True, align=PP_ALIGN.CENTER)
+    alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), 45, shape=MSO_SHAPE.RECTANGLE)
+    # thin double frame
+    for inset, wd in ((0.32, 1.5), (0.42, 0.75)):
+        fr = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(inset), Inches(inset),
+                                Inches(13.33 - 2 * inset), Inches(7.5 - 2 * inset))
+        fr.fill.background(); fr.line.color.rgb = C("gold"); fr.line.width = Pt(wd)
+        fr.shadow.inherit = False
+    box(s, 1.67, 1.7, 10, 0.55, "T H A N K   Y O U", 20, "accent", bold=True,
+        align=PP_ALIGN.CENTER)
+    gradient_rect(s, 6.24, 2.42, 0.85, 0.09, T["accent"], T["gold"])
+    box(s, 1.17, 2.72, 11, 1.4, d["title"], 60, "ink", bold=True, align=PP_ALIGN.CENTER)
     if d.get("subtitle"):
-        box(s, 0.9, 4.25, 11.53, 0.7, d["subtitle"], 20, "gold", align=PP_ALIGN.CENTER)
+        box(s, 1.67, 4.35, 10, 0.6, d["subtitle"], 22, "accent", bold=True,
+            align=PP_ALIGN.CENTER)
+    if d.get("footer"):
+        box(s, 1.67, 5.85, 10, 0.5, d["footer"], 14, RGBColor(0x5A, 0x47, 0x33),
+            align=PP_ALIGN.CENTER)
 
 def add_transition(slide, kind="fade"):
     """Native slide transition via DrawingML/PresentationML XML."""
@@ -804,6 +877,8 @@ def main():
         elif t == "chart_insight": chart_insight(prs, d, i)
         elif t == "bento": bento(prs, d, i)
         elif t == "hero_cards": hero_cards(prs, d, i)
+        elif t == "toc": toc(prs, d, i)
+        elif t == "section": section(prs, d, i)
         elif t == "compare": compare(prs, d, i)
         elif t == "flow": flow(prs, d, i)
         elif t == "closing_morph": closing_morph(prs, d)
