@@ -1022,7 +1022,7 @@ def matrix(prs, d, page):
     pos = [(1.15, 2.3), (6.95, 2.3), (1.15, 4.62), (6.95, 4.62)]
     for i, cell in enumerate(cells[:4]):
         x, y = pos[i]
-        hero = i == d.get("hero", 1)
+        hero = i in (d.get("hero", [1]) if isinstance(d.get("hero", 1), list) else [d.get("hero", 1)])
         rect(s, x, y, 5.25, 2.12, "accent" if hero else "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE)
         tc = T.get("on_accent", (255,255,255)) if hero else "ink"
         box(s, x + 0.32, y + 0.2, 4.6, 0.5, cell["head"], 18, tc, bold=True)
