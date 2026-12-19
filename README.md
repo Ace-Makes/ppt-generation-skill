@@ -1,4 +1,4 @@
-# PPT-generation-skill — PPT 生成技能
+# PPT Generation Skill
 
 **创作者：Ace**
 
