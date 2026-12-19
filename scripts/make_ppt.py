@@ -285,7 +285,8 @@ def bullets(prs, d, page):
                              shape=MSO_SHAPE.OVAL)
         tf = circ.text_frame; tf.word_wrap = False
         tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
-        p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER; p.text = str(idx)
+        p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
+        p.text = d.get("icons", {}).get(str(idx), str(idx)) if isinstance(d.get("icons"), dict) else str(idx)
         for r in p.runs:
             r.font.name = FONT; r.font.size = Pt(15); r.font.bold = True
             r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
@@ -1094,6 +1095,8 @@ def main():
         elif t == "bigstat": bigstat(prs, d, i)
         elif t == "closing": closing(prs, d)
         else: raise ValueError(f"unknown slide type {t}")
+        if d.get("hidden") or d.get("appendix"):
+            prs.slides[-1]._element.set("show", "0")
         if d.get("notes"):
             ns = prs.slides[-1].notes_slide
             ns.notes_text_frame.text = d["notes"]
