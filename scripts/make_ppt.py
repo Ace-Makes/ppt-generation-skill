@@ -37,19 +37,19 @@ THEMES = {
                   gold=(0xC4,0x7A,0x3A), muted=(0x8C,0x74,0x68), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0xA6,0x34,0x1F),(0xC4,0x7A,0x3A),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99),(0xB8,0xA8,0x98)]),
-    "swiss_minimal": dict(decor="geo", bg=(0xFF,0xFF,0xFF), ink=(0x14,0x14,0x14), accent=(0xD9,0x2B,0x2B),
+    "swiss_minimal": dict(decor="dots", bg=(0xFF,0xFF,0xFF), ink=(0x14,0x14,0x14), accent=(0xD9,0x2B,0x2B),
                   gold=(0x8A,0x8A,0x8A), muted=(0x6E,0x6E,0x6E), card=(0xF4,0xF4,0xF4),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0xD9,0x2B,0x2B),(0x14,0x14,0x14),(0x8A,0x8A,0x8A),(0xC4,0xC4,0xC4),(0x5B,0x7C,0x99)]),
-    "morandi": dict(decor="rings", bg=(0xF5,0xF2,0xEE), ink=(0x3A,0x36,0x32), accent=(0x8A,0x9B,0x8E),
+    "morandi": dict(decor="arc", bg=(0xF5,0xF2,0xEE), ink=(0x3A,0x36,0x32), accent=(0x8A,0x9B,0x8E),
                   gold=(0xC4,0xA8,0x8A), muted=(0x8C,0x84,0x7A), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0x8A,0x9B,0x8E),(0xC4,0xA8,0x8A),(0xA8,0x9B,0xB8),(0xB8,0x8A,0x8A),(0x9B,0xA8,0xB8)]),
-    "tech_cyan": dict(decor="geo", bg=(0xF4,0xF9,0xFB), ink=(0x14,0x2E,0x3A), accent=(0x0E,0x7C,0x9B),
+    "tech_cyan": dict(decor="wave", bg=(0xF4,0xF9,0xFB), ink=(0x14,0x2E,0x3A), accent=(0x0E,0x7C,0x9B),
                   gold=(0x2E,0xB8,0xA6), muted=(0x6E,0x84,0x8C), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0x0E,0x7C,0x9B),(0x2E,0xB8,0xA6),(0x4A,0x90,0xC4),(0xD9,0xA4,0x41),(0xA8,0xB8,0xC0)]),
-    "grape_purple": dict(decor="leaf", bg=(0xF9,0xF6,0xFB), ink=(0x2E,0x22,0x3A), accent=(0x6E,0x3E,0x9B),
+    "grape_purple": dict(decor="diamond", bg=(0xF9,0xF6,0xFB), ink=(0x2E,0x22,0x3A), accent=(0x6E,0x3E,0x9B),
                   gold=(0xB8,0x6E,0xC4), muted=(0x84,0x76,0x8C), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0x6E,0x3E,0x9B),(0xB8,0x6E,0xC4),(0xD9,0x6C,0x8A),(0x5B,0x7C,0x99),(0xC8,0xB8,0xD8)]),
@@ -134,11 +134,28 @@ def alpha_shape(s, x, y, w, h, rgb, alpha_pct, shape=MSO_SHAPE.OVAL):
     return sh
 
 def header(s, title, page, kicker=None):
-    # soft gradient-mesh blobs + decorative corner rings + ghost page number
-    alpha_shape(s, 10.6, -1.9, 4.6, 4.6, T["gold"], 13)
-    alpha_shape(s, 11.9, -1.2, 3.2, 3.2, T["accent"], 10)
-    alpha_shape(s, -1.7, 5.6, 3.4, 3.4, T["gold"], 9)
     decor = T.get("decor", "rings")
+    # background wash shape varies by decor family, not always semicircle blobs
+    if decor in ("rings", "leaf", "arc"):
+        alpha_shape(s, 10.6, -1.9, 4.6, 4.6, T["gold"], 13)
+        alpha_shape(s, 11.9, -1.2, 3.2, 3.2, T["accent"], 10)
+        alpha_shape(s, -1.7, 5.6, 3.4, 3.4, T["gold"], 9)
+    elif decor in ("geo", "dots"):
+        band = alpha_shape(s, 10.9, -1.4, 3.6, 3.6, T["gold"], 11, shape=MSO_SHAPE.RECTANGLE)
+        band.rotation = 32
+        band2 = alpha_shape(s, -1.9, 5.9, 3.2, 3.2, T["accent"], 8, shape=MSO_SHAPE.RECTANGLE)
+        band2.rotation = 32
+    elif decor == "wave":
+        alpha_shape(s, 9.8, -2.3, 5.4, 3.4, T["gold"], 11, shape=MSO_SHAPE.WAVE)
+        alpha_shape(s, -1.6, 6.1, 4.2, 2.2, T["accent"], 8, shape=MSO_SHAPE.WAVE)
+    elif decor == "diamond":
+        dm = alpha_shape(s, 11.2, -1.7, 3.8, 3.8, T["gold"], 11, shape=MSO_SHAPE.DIAMOND)
+        dm2 = alpha_shape(s, -1.8, 5.7, 3.2, 3.2, T["accent"], 8, shape=MSO_SHAPE.DIAMOND)
+    elif decor == "frame":
+        alpha_shape(s, 11.0, -1.5, 3.9, 3.9, T["gold"], 10, shape=MSO_SHAPE.RECTANGLE)
+        alpha_shape(s, -1.8, 5.8, 3.3, 3.3, T["accent"], 8, shape=MSO_SHAPE.RECTANGLE)
+    elif decor == "sun":
+        alpha_shape(s, 11.1, -1.8, 3.9, 3.9, T["gold"], 12, shape=MSO_SHAPE.SUN)
     if decor == "rings":
         for d, off in ((2.6, -1.5), (1.9, -1.05), (1.2, -0.6)):
             ring = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(13.33 + off - d / 2), Inches(off - d / 2 + 0.4),
@@ -161,6 +178,39 @@ def header(s, title, page, kicker=None):
             tri.fill.background()
             tri.line.color.rgb = C("gold"); tri.line.width = Pt(1.25)
             tri.shadow.inherit = False
+    elif decor == "dots":
+        for r in range(4):
+            for c in range(5):
+                dot = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(11.15 + c * 0.42), Inches(0.32 + r * 0.42),
+                                         Inches(0.13), Inches(0.13))
+                dot.fill.solid(); dot.fill.fore_color.rgb = C("gold")
+                dot.line.fill.background(); dot.shadow.inherit = False
+    elif decor == "wave":
+        for i in range(3):
+            wv = s.shapes.add_shape(MSO_SHAPE.WAVE, Inches(11.0 + i * 0.28), Inches(-0.55 + i * 0.34),
+                                    Inches(2.9), Inches(0.85))
+            wv.fill.background()
+            wv.line.color.rgb = C("gold"); wv.line.width = Pt(1.5)
+            wv.shadow.inherit = False
+    elif decor == "diamond":
+        for i, (w, x, y) in enumerate(((1.15, 12.35, -0.45), (0.8, 12.75, 0.28), (0.5, 12.05, 0.45))):
+            dm = s.shapes.add_shape(MSO_SHAPE.DIAMOND, Inches(x), Inches(y), Inches(w), Inches(w))
+            dm.fill.background()
+            dm.line.color.rgb = C("gold"); dm.line.width = Pt(1.25)
+            dm.shadow.inherit = False
+    elif decor == "sun":
+        sun = s.shapes.add_shape(MSO_SHAPE.SUN, Inches(12.15), Inches(-0.85), Inches(1.9), Inches(1.9))
+        sun.fill.background()
+        sun.line.color.rgb = C("gold"); sun.line.width = Pt(1.25)
+        sun.shadow.inherit = False
+    elif decor == "arc":
+        for i, d in enumerate((2.7, 2.05, 1.4)):
+            arc = s.shapes.add_shape(MSO_SHAPE.BLOCK_ARC, Inches(13.33 - d / 2 - 0.55), Inches(-d / 2 + 0.55),
+                                     Inches(d), Inches(d))
+            arc.rotation = 135
+            arc.fill.background()
+            arc.line.color.rgb = C("gold"); arc.line.width = Pt(1.5)
+            arc.shadow.inherit = False
     elif decor == "frame":
         for i, inset in enumerate((0.28, 0.44)):
             fr = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(12.15 + inset * 0.4), Inches(-0.9 + inset),
@@ -1005,7 +1055,13 @@ def main():
     global T, BRAND
     data = json.load(open(sys.argv[1], encoding="utf-8"))
     BRAND = data.get("brand", "")
-    T = THEMES.get(data.get("theme", "wheat"), THEMES["wheat"])
+    T = dict(THEMES.get(data.get("theme", "wheat"), THEMES["wheat"]))
+    # custom theme from a user template: {"theme_custom": {"accent":"#1F5C99", ...}}
+    for k, v in (data.get("theme_custom") or {}).items():
+        if isinstance(v, str) and v.startswith("#") and len(v) == 7:
+            T[k] = tuple(int(v[i:i+2], 16) for i in (1, 3, 5))
+        else:
+            T[k] = v
     prs = Presentation(); prs.slide_width, prs.slide_height = W, H
     for i, d in enumerate(data["slides"], 1):
         t = d["type"]
