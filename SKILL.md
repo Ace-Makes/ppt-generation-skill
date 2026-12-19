@@ -39,7 +39,8 @@ description: 把 Word/Excel/一段文字生成排版精美的 PPTX，也可美�
 - compare：VS 双栏；flow：箭头流程；timeline：时间轴；progress：进度条；table：原生表格；image_side：图文页；statement：全幅大字锚点（一份留一页）；bullets/kpi/bento：要点与卡片（bento 大小卡慎用，易显乱）
 - stairs：阶梯上升（分阶段目标/季度推进，替代 flow 的第二选择）；pyramid：金字塔层级（产品结构/优先级，layers 顶层在前）；funnel：漏斗转化（客户转化/筛选 stages 带 value）；matrix：四象限取舍（cells 四格，hero 格高亮）；bigstat：单个大数字+右侧要点（核心结果一页讲透）
 - **内容形态→页型自动匹配**（2026-12-19 Ace 要求：页型多备，按文档内容自动选最适合的）：顺序步骤→flow/stairs/timeline 轮换不用同一款；层级结构→pyramid；转化筛选→funnel；二维取舍→matrix；单个核心数→bigstat；多指标总览→hero_cards；占比→chart_insight 环形；两方对照→compare；明细数据→table；同一形态在一份里出现两次，换第二种页型
-- 页眉右上角装饰按主题区分（橙金同心圆/青绿叶形/蓝灰几何三角/红棕回纹框），禁止所有主题一个样
+- 页眉装饰按主题区分且主图形不同（橙金同心圆/青绿叶形/蓝灰斜切方块/红棕回纹框/瑞士点阵/莫兰迪弧线/科技波浪/葡萄菱形），禁止所有主题一个半圆换纹理
+- 套模板路线：用户给公司 PPTX 模板时，先跑 `scripts/read_template.py` 读主题色/字体/版式，把 accent1/accent2/dk1/lt1 写进 slides.json 的 `theme_custom`（hex），版式结构照模板页型对应选
 - closing：金句收束——品牌标语/一句核心判断做主标题，副标题+落款；不用"谢谢聆听"（展望型内容放中间规划部分，不放结尾）
 
 ## 可选模块（策划时问，默认不加）
