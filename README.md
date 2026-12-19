@@ -1,4 +1,4 @@
-# ppt_generation — 部门汇报型 PPT 生成技能
+# ppt_generation — PPT 生成技能
 
 **创作者：Ace**
 
