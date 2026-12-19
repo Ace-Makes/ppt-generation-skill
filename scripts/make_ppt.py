@@ -635,7 +635,7 @@ def section(prs, d, page):
     s = blank(prs)
     if d.get("image") and os.path.exists(d["image"]):
         s.shapes.add_picture(d["image"], 0, 0, W, H)
-        alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), 68, shape=MSO_SHAPE.RECTANGLE)
+        alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), d.get("overlay", 68), shape=MSO_SHAPE.RECTANGLE)
     box(s, 0.9, 2.35, 3.2, 1.6, d.get("num", ""), 84, RGBColor(0xE8, 0xC9, 0x8F), bold=True)
     gradient_rect(s, 0.95, 4.05, 0.85, 0.09, T["accent"], T["gold"])
     box(s, 0.9, 4.35, 11.5, 1.0, d["title"], 40, "ink", bold=True)
