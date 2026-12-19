@@ -1,7 +1,123 @@
-{"theme":"fresh_green","animations":false,"slides":[
-{"type":"stairs","kicker":"测试","title":"阶梯页：分阶段目标","steps":[{"head":"一季度","what":"保供试点"},{"head":"二季度","what":"上架跑数据"},{"head":"三季度","what":"推广复制"},{"head":"四季度","what":"扩围收尾"}]},
-{"type":"pyramid","kicker":"测试","title":"金字塔页：产品结构","layers":[{"head":"有机粉","what":"毛利最高，形象产品"},{"head":"全麦粉","what":"差异化主力"},{"head":"通用粉","what":"走量基本盘"}]},
-{"type":"funnel","kicker":"测试","title":"漏斗页：客户转化","stages":[{"head":"触达客户","value":"120 家","what":"展会加拜访"},{"head":"意向客户","value":"45 家","what":"寄样试用"},{"head":"成交客户","value":"12 家","what":"首单落地"}]},
-{"type":"matrix","kicker":"测试","title":"四象限页：渠道取舍","hero":1,"x_label":"横轴：毛利 →","cells":[{"head":"低量低毛利","points":["逐步退出"]},{"head":"高量高毛利","points":["重点投入","资源倾斜"]},{"head":"低量高毛利","points":["培育观察"]},{"head":"高量低毛利","points":["守量控价"]}]},
-{"type":"bigstat","kicker":"测试","title":"大数字页：核心结果","value":"138.5%","label":"全年任务完成率","sub":"任务 9,504 吨，实际 13,162.6 吨","points":["增量来源：梁凤食品同比 +88.1%","结构提醒：刨掉大客户其余净降约 404 吨"]}
-]}
+{
+ "theme": "fresh_green",
+ "animations": false,
+ "slides": [
+  {
+   "type": "stairs",
+   "kicker": "测试",
+   "title": "阶梯页：分阶段目标",
+   "steps": [
+    {
+     "head": "一季度",
+     "what": "保供试点"
+    },
+    {
+     "head": "二季度",
+     "what": "上架跑数据"
+    },
+    {
+     "head": "三季度",
+     "what": "推广复制"
+    },
+    {
+     "head": "四季度",
+     "what": "扩围收尾"
+    }
+   ]
+  },
+  {
+   "type": "pyramid",
+   "kicker": "测试",
+   "title": "金字塔页：产品结构",
+   "layers": [
+    {
+     "head": "有机粉",
+     "what": "毛利最高，形象产品"
+    },
+    {
+     "head": "全麦粉",
+     "what": "差异化主力"
+    },
+    {
+     "head": "通用粉",
+     "what": "走量基本盘"
+    }
+   ]
+  },
+  {
+   "type": "funnel",
+   "kicker": "测试",
+   "title": "漏斗页：客户转化",
+   "stages": [
+    {
+     "head": "触达客户",
+     "value": "120 家",
+     "what": "展会加拜访"
+    },
+    {
+     "head": "意向客户",
+     "value": "45 家",
+     "what": "寄样试用"
+    },
+    {
+     "head": "成交客户",
+     "value": "12 家",
+     "what": "首单落地"
+    }
+   ],
+   "source": "示例数据"
+  },
+  {
+   "type": "matrix",
+   "kicker": "测试",
+   "title": "四象限页：渠道取舍",
+   "hero": 1,
+   "x_label": "横轴：毛利 →",
+   "cells": [
+    {
+     "head": "低量低毛利",
+     "points": [
+      "逐步退出"
+     ]
+    },
+    {
+     "head": "高量高毛利",
+     "points": [
+      "重点投入",
+      "资源倾斜"
+     ]
+    },
+    {
+     "head": "低量高毛利",
+     "points": [
+      "培育观察"
+     ]
+    },
+    {
+     "head": "高量低毛利",
+     "points": [
+      "守量控价"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "bigstat",
+   "kicker": "测试",
+   "title": "大数字页：核心结果",
+   "value": "138.5%",
+   "label": "全年任务完成率",
+   "sub": "任务 9,504 吨，实际 13,162.6 吨",
+   "points": [
+    "增量来源：梁凤食品同比 +88.1%",
+    "结构提醒：刨掉大客户其余净降约 404 吨"
+   ],
+   "source": "示例数据"
+  }
+ ],
+ "sources": {
+  "file": "示例数据（虚构演示）",
+  "period": "-",
+  "caliber": "仅演示页型"
+ }
+}
