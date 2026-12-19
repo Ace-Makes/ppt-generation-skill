@@ -1104,7 +1104,7 @@ def main():
         kinds = ["fade", "push", "fade", "cover", "fade", "push"]
         for i, slide in enumerate(prs.slides):
             add_transition(slide, kinds[i % len(kinds)])
-    if data.get("animations", True):
+    if data.get("animations", False):
         for slide in prs.slides:
             add_entrance_animations(slide)
     prs.save(sys.argv[2])
