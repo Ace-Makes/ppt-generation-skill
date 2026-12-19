@@ -655,7 +655,7 @@ def compare(prs, d, page):
                           shape=MSO_SHAPE.ROUNDED_RECTANGLE)
             card_r.adjustments[0] = 0.07
             add_shadow(card_r)
-            tc, sc = RGBColor(0x2B, 0x1A, 0x08), RGBColor(0x4A, 0x2E, 0x12)
+            tc, sc = C("on_accent") if "on_accent" in T else RGBColor(0x2B,0x1A,0x08), C("on_accent") if "on_accent" in T else RGBColor(0x4A,0x2E,0x12)
         else:
             card_l = rect(s, x, 2.25, 5.68, 4.15, "card",
                           shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
@@ -667,7 +667,7 @@ def compare(prs, d, page):
         y = 3.95
         for pt in col["points"]:
             box(s, x + 0.45, y, 0.4, 0.4, col.get("mark", "✓" if hero else "✕"), 16,
-                RGBColor(0x2B, 0x1A, 0x08) if hero else C("accent"), bold=True)
+                (C("on_accent") if "on_accent" in T else RGBColor(0x2B,0x1A,0x08)) if hero else C("accent"), bold=True)
             box(s, x + 0.88, y + 0.02, 4.45, 0.55, pt, 15.5, tc)
             y += 0.58
     badge = gradient_rect(s, 6.32, 3.95, 0.7, 0.7, T["gold"], T["accent"],
