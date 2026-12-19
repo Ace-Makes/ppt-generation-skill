@@ -132,6 +132,17 @@ def cover(prs, d):
         if d.get("panel"):
             rect(s, 0, 0, 7.9, 7.5, "bg")
             gradient_rect(s, 7.9, 0, 0.09, 7.5, T["accent"], T["gold"])
+    if d.get("style") == "full":
+        alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), 52, shape=MSO_SHAPE.RECTANGLE)
+        box(s, 1.67, 1.55, 10, 0.6, "2 0 2 6", 22, "accent", bold=True, align=PP_ALIGN.CENTER)
+        gradient_rect(s, 6.24, 2.32, 0.85, 0.09, T["accent"], T["gold"])
+        box(s, 1.17, 2.62, 11, 1.5, d["title"], 52, "ink", bold=True, align=PP_ALIGN.CENTER, spacing=1.2)
+        if d.get("subtitle"):
+            box(s, 1.67, 4.25, 10, 0.6, d["subtitle"], 21, "accent", bold=True, align=PP_ALIGN.CENTER)
+        if d.get("footer"):
+            box(s, 1.67, 6.55, 10, 0.5, d["footer"], 14, RGBColor(0x5A, 0x47, 0x33), align=PP_ALIGN.CENTER)
+        gradient_rect(s, 0, 7.42, 13.33, 0.08, T["accent"], T["gold"])
+        return
     box(s, 0.82, 0.55, 6.9, 1.2, "2026", 66, RGBColor(0xF0, 0xE2, 0xC8), bold=True)
     gradient_rect(s, 0.9, 2.02, 0.85, 0.09, T["accent"], T["gold"])
     box(s, 0.9, 2.3, 6.9 if d.get("panel") else 11.6, 1.9, d["title"], 44, "ink", bold=True, spacing=1.2)
@@ -186,6 +197,25 @@ def bullets(prs, d, page):
 
 def chart(prs, d, page):
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    if d.get("chart") == "donut":
+        # structure bars drawn with shapes: doughnut charts render unreliably in WPS
+        vals = d["series"][0]["values"]; cats = d["categories"]; total = sum(vals)
+        if d.get("center_label"):
+            box(s, 0.7, 2.3, 7.6, 0.75, d["center_label"], 40, "accent", bold=True)
+            box(s, 0.72, 3.12, 7.6, 0.4, d.get("center_sub", ""), 14, "muted")
+        y = 3.85
+        for i, (c, v) in enumerate(zip(cats, vals)):
+            pct = v / total * 100
+            box(s, 0.7, y, 2.2, 0.42, c, 16, "ink", bold=True)
+            box(s, 5.9, y, 2.4, 0.42, f"{v:g} 吨 · {pct:.1f}%", 15, "accent", bold=True,
+                align=PP_ALIGN.RIGHT)
+            rect(s, 0.7, y + 0.46, 7.6, 0.34, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+            bar = rect(s, 0.7, y + 0.46, max(0.34, 7.6 * v / total), 0.34,
+                       RGBColor(*T["chart"][i % len(T["chart"])]), shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            bar.shadow.inherit = False
+            y += 1.02
+        _insight_panel(s, d)
+        return
     cd = CategoryChartData(); cd.categories = d["categories"]
     for ser in d["series"]:
         cd.add_series(ser["name"], ser["values"])
@@ -219,6 +249,12 @@ def chart(prs, d, page):
         ch.legend.position = XL_LEGEND_POSITION.BOTTOM
         ch.legend.font.name = FONT; ch.legend.font.size = Pt(14)
         ch.legend.font.color.rgb = C("ink")
+        from lxml import etree
+        dc = ch._chartSpace.find('.//{http://schemas.openxmlformats.org/drawingml/2006/chart}doughnutChart')
+        if dc is not None:
+            for tag, val in (("varyColors", "1"), ("holeSize", "58"), ("firstSliceAng", "0")):
+                el = etree.SubElement(dc, '{http://schemas.openxmlformats.org/drawingml/2006/chart}' + tag)
+                el.set('val', val)
         ser = ch.series[0]
         for i, pt in enumerate(ser.points):
             pt.format.fill.solid()
@@ -378,6 +414,25 @@ def hero(prs, d, page):
 def chart_insight(prs, d, page):
     """Chart left + structured analysis panel right — department-report style."""
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    if d.get("chart") == "donut":
+        # structure bars drawn with shapes: doughnut charts render unreliably in WPS
+        vals = d["series"][0]["values"]; cats = d["categories"]; total = sum(vals)
+        if d.get("center_label"):
+            box(s, 0.7, 2.3, 7.6, 0.75, d["center_label"], 40, "accent", bold=True)
+            box(s, 0.72, 3.12, 7.6, 0.4, d.get("center_sub", ""), 14, "muted")
+        y = 3.85
+        for i, (c, v) in enumerate(zip(cats, vals)):
+            pct = v / total * 100
+            box(s, 0.7, y, 2.2, 0.42, c, 16, "ink", bold=True)
+            box(s, 5.9, y, 2.4, 0.42, f"{v:g} 吨 · {pct:.1f}%", 15, "accent", bold=True,
+                align=PP_ALIGN.RIGHT)
+            rect(s, 0.7, y + 0.46, 7.6, 0.34, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+            bar = rect(s, 0.7, y + 0.46, max(0.34, 7.6 * v / total), 0.34,
+                       RGBColor(*T["chart"][i % len(T["chart"])]), shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            bar.shadow.inherit = False
+            y += 1.02
+        _insight_panel(s, d)
+        return
     cd = CategoryChartData(); cd.categories = d["categories"]
     for ser in d["series"]:
         cd.add_series(ser["name"], ser["values"])
@@ -409,6 +464,12 @@ def chart_insight(prs, d, page):
         ch.legend.position = XL_LEGEND_POSITION.BOTTOM
         ch.legend.font.name = FONT; ch.legend.font.size = Pt(12)
         ch.legend.font.color.rgb = C("ink")
+        from lxml import etree
+        dc = ch._chartSpace.find('.//{http://schemas.openxmlformats.org/drawingml/2006/chart}doughnutChart')
+        if dc is not None:
+            for tag, val in (("varyColors", "1"), ("holeSize", "58"), ("firstSliceAng", "0")):
+                el = etree.SubElement(dc, '{http://schemas.openxmlformats.org/drawingml/2006/chart}' + tag)
+                el.set('val', val)
         ser = ch.series[0]
         for i, pt in enumerate(ser.points):
             pt.format.fill.solid()
@@ -431,7 +492,9 @@ def chart_insight(prs, d, page):
             dl = ser.data_labels
             dl.show_value = True; dl.position = XL_LABEL_POSITION.OUTSIDE_END
             dl.font.name = FONT; dl.font.size = Pt(11.5); dl.font.color.rgb = C("ink")
-    # analysis panel
+    _insight_panel(s, d)
+
+def _insight_panel(s, d):
     px = 8.75
     add_shadow(rect(s, px, 2.2, 3.88, 4.3, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
     gradient_rect(s, px + 0.18, 2.2, 3.52, 0.09, T["accent"], T["gold"])
@@ -467,22 +530,53 @@ def bento(prs, d, page):
             card = gradient_rect(s, x, y, w, h, T["accent"], T["gold"],
                                  shape=MSO_SHAPE.ROUNDED_RECTANGLE)
             add_shadow(card)
-            box(s, x + 0.4, y + 0.22, w - 0.8, 0.95, cell["value"], 46,
+            cy = y + h / 2
+            box(s, x + 0.45, cy - 0.82, w - 0.9, 0.95, cell["value"], 52,
                 RGBColor(0xFF, 0xFF, 0xFF), bold=True)
-            box(s, x + 0.42, y + h - 0.78, w - 0.8, 0.45, cell["label"], 17,
+            box(s, x + 0.47, cy + 0.18, w - 0.9, 0.45, cell["label"], 18,
                 RGBColor(0xFF, 0xFF, 0xFF), bold=True)
             if cell.get("sub"):
-                box(s, x + 0.42, y + h - 0.42, w - 0.8, 0.35, cell["sub"], 13,
+                box(s, x + 0.47, cy + 0.58, w - 0.9, 0.35, cell["sub"], 13.5,
                     RGBColor(0xFF, 0xF3, 0xE2))
         else:
             add_shadow(rect(s, x, y, w, h, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
-            gradient_rect(s, x + 0.22, y + 0.2, 0.5, 0.08, T["accent"], T["gold"])
-            box(s, x + 0.3, y + 0.42, w - 0.6, 0.85, cell["value"], 34, "accent", bold=True)
-            box(s, x + 0.32, y + h - 0.82, w - 0.6, 0.45, cell["label"], 15.5, "ink", bold=True)
+            cy = y + h / 2
+            gradient_rect(s, x + 0.32, cy - 0.78, 0.5, 0.08, T["accent"], T["gold"])
+            box(s, x + 0.3, cy - 0.58, w - 0.6, 0.8, cell["value"], 36, "accent", bold=True)
+            box(s, x + 0.32, cy + 0.24, w - 0.6, 0.42, cell["label"], 16, "ink", bold=True)
             if cell.get("sub"):
-                box(s, x + 0.32, y + h - 0.45, w - 0.6, 0.35, cell["sub"], 12.5, "muted")
+                box(s, x + 0.32, cy + 0.62, w - 0.6, 0.35, cell["sub"], 12.5, "muted")
     if d.get("note"):
         box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
+
+def hero_cards(prs, d, page):
+    """One headline metric band on top, equal sub-metric cards below."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    hero = d["hero"]
+    band = gradient_rect(s, 0.7, 2.15, 11.93, 1.95, T["accent"], T["gold"],
+                         shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+    add_shadow(band)
+    box(s, 1.15, 2.38, 4.6, 1.05, hero["value"], 56, RGBColor(0xFF, 0xFF, 0xFF), bold=True)
+    box(s, 1.18, 3.58, 4.6, 0.4, hero["label"], 17, RGBColor(0xFF, 0xFF, 0xFF), bold=True)
+    gradient_rect(s, 5.95, 2.5, 0.035, 1.25, RGBColor(0xFF, 0xF3, 0xE2), RGBColor(0xFF, 0xF3, 0xE2))
+    y = 2.52
+    for line in hero.get("lines", []):
+        head, _, rest = line.partition("：")
+        box(s, 6.35, y, 6.0, 0.45, line, 17, RGBColor(0xFF, 0xFF, 0xFF), bold=False)
+        y += 0.52
+    cards = d["cards"]; n = len(cards)
+    cw = (11.93 - 0.28 * (n - 1)) / n
+    for i, c in enumerate(cards):
+        x = 0.7 + i * (cw + 0.28)
+        add_shadow(rect(s, x, 4.38, cw, 1.95, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
+        gradient_rect(s, x + 0.28, 4.66, 0.5, 0.08, T["accent"], T["gold"])
+        box(s, x + 0.26, 4.86, cw - 0.52, 0.75, c["value"], 34, "accent", bold=True)
+        box(s, x + 0.28, 5.62, cw - 0.52, 0.4, c["label"], 15.5, "ink", bold=True)
+        if c.get("sub"):
+            box(s, x + 0.28, 5.98, cw - 0.52, 0.35, c["sub"], 12.5, "muted")
+    if d.get("note"):
+        box(s, 0.7, 6.58, 11.93, 0.45, d["note"], 13, "muted")
+
 
 def compare(prs, d, page):
     """Two-column VS comparison with center badge."""
@@ -709,6 +803,7 @@ def main():
         elif t == "hero": hero(prs, d, i)
         elif t == "chart_insight": chart_insight(prs, d, i)
         elif t == "bento": bento(prs, d, i)
+        elif t == "hero_cards": hero_cards(prs, d, i)
         elif t == "compare": compare(prs, d, i)
         elif t == "flow": flow(prs, d, i)
         elif t == "closing_morph": closing_morph(prs, d)
