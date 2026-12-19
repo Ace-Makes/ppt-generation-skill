@@ -39,6 +39,7 @@ THEMES = {
                   chart=[(0xA6,0x34,0x1F),(0xC4,0x7A,0x3A),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99),(0xB8,0xA8,0x98)]),
 }
 T = None
+BRAND = ""
 def C(key): return RGBColor(*T[key])
 
 def blank(prs):
@@ -135,7 +136,8 @@ def header(s, title, page, kicker=None):
         box(s, 0.7, 1.14, 11.9, 0.85, title, 32, "ink", bold=True)
     else:
         box(s, 0.7, 0.87, 11.9, 0.85, title, 32, "ink", bold=True)
-    box(s, 0.7, 7.02, 5.5, 0.32, "风 筝 面 粉 · F E N G Z H E N G", 9.5, "muted")
+    if BRAND:
+        box(s, 0.7, 7.02, 5.5, 0.32, BRAND, 9.5, "muted")
     gradient_rect(s, 0, 7.42, 13.33, 0.08, T["accent"], T["gold"])
 
 def cover(prs, d):
@@ -661,7 +663,7 @@ def compare(prs, d, page):
         box(s, x + 0.45, 3.25, 4.8, 0.45, col.get("sub", ""), 14.5, sc)
         y = 3.95
         for pt in col["points"]:
-            box(s, x + 0.45, y, 0.4, 0.4, "✓" if hero else "✕", 16,
+            box(s, x + 0.45, y, 0.4, 0.4, col.get("mark", "✓" if hero else "✕"), 16,
                 RGBColor(0x2B, 0x1A, 0x08) if hero else C("accent"), bold=True)
             box(s, x + 0.88, y + 0.02, 4.45, 0.55, pt, 15.5, tc)
             y += 0.58
@@ -762,10 +764,11 @@ def closing(prs, d):
                                 Inches(13.33 - 2 * inset), Inches(7.5 - 2 * inset))
         fr.fill.background(); fr.line.color.rgb = C("gold"); fr.line.width = Pt(wd)
         fr.shadow.inherit = False
-    box(s, 1.67, 1.7, 10, 0.55, "T H A N K   Y O U", 20, "accent", bold=True,
+    box(s, 1.67, 1.7, 10, 0.55, d.get("kicker", "T H A N K   Y O U"), 20, "accent", bold=True,
         align=PP_ALIGN.CENTER)
     gradient_rect(s, 6.24, 2.42, 0.85, 0.09, T["accent"], T["gold"])
-    box(s, 1.17, 2.72, 11, 1.4, d["title"], 60, "ink", bold=True, align=PP_ALIGN.CENTER)
+    tsize = 60 if len(d["title"]) <= 11 else (48 if len(d["title"]) <= 15 else 40)
+    box(s, 1.17, 2.72, 11, 1.4, d["title"], tsize, "ink", bold=True, align=PP_ALIGN.CENTER)
     if d.get("subtitle"):
         box(s, 1.67, 4.35, 10, 0.6, d["subtitle"], 22, "accent", bold=True,
             align=PP_ALIGN.CENTER)
@@ -863,8 +866,9 @@ def add_shadow(shape, blur=90000, dist=38100, alpha=82000):
     return shape
 
 def main():
-    global T
+    global T, BRAND
     data = json.load(open(sys.argv[1], encoding="utf-8"))
+    BRAND = data.get("brand", "")
     T = THEMES.get(data.get("theme", "wheat"), THEMES["wheat"])
     prs = Presentation(); prs.slide_width, prs.slide_height = W, H
     for i, d in enumerate(data["slides"], 1):
