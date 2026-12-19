@@ -185,7 +185,10 @@ def kpi(prs, d, page):
 
 def bullets(prs, d, page):
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
-    y = 2.25
+    pts = d.get("points", [])
+    total = sum(0.88 if len(pt) <= 44 else 1.3 for pt in pts)
+    # 内容少时整组垂直居中于标题下方区域，避免底部大片空白
+    y = max(2.25, 2.1 + (4.55 - total) / 2)
     for idx, pt in enumerate(d.get("points", []), 1):
         head, _, rest = pt.partition("：")
         circ = gradient_rect(s, 0.72, y + 0.02, 0.42, 0.42, T["accent"], T["gold"],
