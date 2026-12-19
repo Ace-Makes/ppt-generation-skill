@@ -1,6 +1,6 @@
 # ppt_generation — 部门汇报型 PPT 生成技能
 
-**创作者：Ace**（2026-12-19 与 Muse 共同打磨）
+**创作者：Ace**
 
 把 Word / Excel / 一段文字，生成排版精美、原生可编辑的 PPTX。
 
