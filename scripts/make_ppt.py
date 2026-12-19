@@ -1,0 +1,731 @@
+#!/usr/bin/env python3
+"""slides.json -> styled PPTX. Usage: make_ppt.py slides.json out.pptx
+Themes: wheat (light cream) / premium_dark (dark + gold, KPI cards, image cover)."""
+import json, sys, os
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION
+from pptx.chart.data import CategoryChartData
+
+FONT = "Microsoft YaHei"
+W, H = Inches(13.33), Inches(7.5)
+
+THEMES = {
+    "wheat": dict(bg=(0xFA,0xF6,0xEF), ink=(0x3E,0x2C,0x1E), accent=(0xE0,0x7B,0x2A),
+                  gold=(0xC9,0xA2,0x27), muted=(0x8A,0x7A,0x68), card=(0xFF,0xFF,0xFF),
+                  chart=[(0xE0,0x7B,0x2A),(0xC9,0xA2,0x27),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99)]),
+    "premium_dark": dict(bg=(0x14,0x10,0x0C), ink=(0xF5,0xED,0xDF), accent=(0xE8,0x9A,0x3C),
+                  gold=(0xD4,0xAF,0x37), muted=(0xA8,0x97,0x7E), card=(0x24,0x1D,0x15),
+                  on_accent=(0x14,0x10,0x0C),
+                  chart=[(0xE8,0x9A,0x3C),(0xD4,0xAF,0x37),(0x9B,0xB8,0x6E),(0x7E,0x9F,0xB8)]),
+    "premium_light": dict(bg=(0xFD,0xFB,0xF6), ink=(0x2B,0x21,0x18), accent=(0xD9,0x6C,0x1E),
+                  gold=(0xB8,0x8A,0x1E), muted=(0x8A,0x7A,0x68), card=(0xFF,0xFF,0xFF),
+                  on_accent=(0xFF,0xFF,0xFF),
+                  chart=[(0xD9,0x6C,0x1E),(0xC9,0xA2,0x27),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99)]),
+}
+T = None
+def C(key): return RGBColor(*T[key])
+
+def blank(prs):
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    s.background.fill.solid(); s.background.fill.fore_color.rgb = C("bg")
+    return s
+
+def box(s, x, y, w, h, text, size, color="ink", bold=False, align=PP_ALIGN.LEFT, spacing=1.3):
+    tb = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = tb.text_frame; tf.word_wrap = True
+    for i, line in enumerate(str(text).split("\n")):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.text = line; p.alignment = align; p.line_spacing = spacing
+        for r in p.runs:
+            r.font.name = FONT; r.font.size = Pt(size); r.font.bold = bold
+            r.font.color.rgb = C(color) if isinstance(color, str) else color
+    return tb
+
+def rect(s, x, y, w, h, color, shape=MSO_SHAPE.RECTANGLE, line=None):
+    sh = s.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
+    sh.fill.solid(); sh.fill.fore_color.rgb = C(color) if isinstance(color, str) else color
+    if line:
+        sh.line.color.rgb = C(line); sh.line.width = Pt(1)
+    else:
+        sh.line.fill.background()
+    sh.shadow.inherit = False
+    return sh
+
+def gradient_rect(s, x, y, w, h, c1, c2, shape=MSO_SHAPE.RECTANGLE):
+    """Linear gradient fill via DrawingML XML (python-pptx has no API for it)."""
+    from pptx.oxml.ns import qn
+    sh = s.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
+    sh.line.fill.background(); sh.shadow.inherit = False
+    spPr = sh.fill._xPr
+    for tag in ("a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"):
+        el = spPr.find(qn(tag))
+        if el is not None:
+            spPr.remove(el)
+    hex1 = "%02X%02X%02X" % c1; hex2 = "%02X%02X%02X" % c2
+    grad = spPr.makeelement(qn("a:gradFill"), {"rotWithShape": "1"})
+    grad.append(spPr.makeelement(qn("a:gsLst"), {}))
+    for pos, hx in ((0, hex1), (100000, hex2)):
+        gs = spPr.makeelement(qn("a:gs"), {"pos": str(pos)})
+        clr = spPr.makeelement(qn("a:srgbClr"), {"val": hx})
+        gs.append(clr); grad[0].append(gs)
+    lin = spPr.makeelement(qn("a:lin"), {"ang": "0", "scaled": "1"})
+    grad.append(lin)
+    ln = spPr.find(qn("a:ln"))
+    if ln is not None:
+        ln.addprevious(grad)
+    else:
+        spPr.append(grad)
+    return sh
+
+def alpha_shape(s, x, y, w, h, rgb, alpha_pct, shape=MSO_SHAPE.OVAL):
+    """Shape with translucent fill (alpha_pct = opacity percent)."""
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    sh = s.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
+    sh.line.fill.background(); sh.shadow.inherit = False
+    spPr = sh.fill._xPr
+    for tag in ("a:noFill", "a:solidFill", "a:gradFill"):
+        el = spPr.find(qn(tag))
+        if el is not None:
+            spPr.remove(el)
+    hx = "%02X%02X%02X" % rgb
+    xml = (f'<a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+           f'<a:srgbClr val="{hx}"><a:alpha val="{alpha_pct * 1000}"/></a:srgbClr></a:solidFill>')
+    ln = spPr.find(qn("a:ln"))
+    fill = etree.fromstring(xml)
+    if ln is not None:
+        ln.addprevious(fill)
+    else:
+        spPr.append(fill)
+    return sh
+
+def header(s, title, page, kicker=None):
+    # soft gradient-mesh blobs + decorative corner rings + ghost page number
+    alpha_shape(s, 10.6, -1.9, 4.6, 4.6, T["gold"], 13)
+    alpha_shape(s, 11.9, -1.2, 3.2, 3.2, T["accent"], 10)
+    alpha_shape(s, -1.7, 5.6, 3.4, 3.4, T["gold"], 9)
+    for d, off in ((2.6, -1.5), (1.9, -1.05), (1.2, -0.6)):
+        ring = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(13.33 + off - d / 2), Inches(off - d / 2 + 0.4),
+                                  Inches(d), Inches(d))
+        ring.fill.background()
+        ring.line.color.rgb = C("gold"); ring.line.width = Pt(1.25)
+        ring.shadow.inherit = False
+    box(s, 11.35, 0.28, 1.75, 1.1, f"{page:02d}", 54, RGBColor(0xEF, 0xDF, 0xC2),
+        bold=True, align=PP_ALIGN.RIGHT)
+    gradient_rect(s, 0.7, 0.58, 0.85, 0.09, T["accent"], T["gold"])
+    if kicker:
+        kb = box(s, 0.72, 0.8, 11.5, 0.4, " ".join(kicker), 12.5, "gold", bold=True)
+        box(s, 0.7, 1.14, 11.9, 0.85, title, 32, "ink", bold=True)
+    else:
+        box(s, 0.7, 0.87, 11.9, 0.85, title, 32, "ink", bold=True)
+    box(s, 0.7, 7.02, 5.5, 0.32, "风 筝 面 粉 · F E N G Z H E N G", 9.5, "muted")
+    gradient_rect(s, 0, 7.42, 13.33, 0.08, T["accent"], T["gold"])
+
+def cover(prs, d):
+    s = blank(prs)
+    if d.get("image") and os.path.exists(d["image"]):
+        s.shapes.add_picture(d["image"], 0, 0, W, H)
+        if d.get("panel"):
+            rect(s, 0, 0, 7.9, 7.5, "bg")
+            gradient_rect(s, 7.9, 0, 0.09, 7.5, T["accent"], T["gold"])
+    box(s, 0.82, 0.55, 6.9, 1.2, "2026", 66, RGBColor(0xF0, 0xE2, 0xC8), bold=True)
+    gradient_rect(s, 0.9, 2.02, 0.85, 0.09, T["accent"], T["gold"])
+    box(s, 0.9, 2.3, 6.9 if d.get("panel") else 11.6, 1.9, d["title"], 44, "ink", bold=True, spacing=1.2)
+    gradient_rect(s, 0, 7.42, 7.9 if d.get("panel") else 13.33, 0.08, T["accent"], T["gold"])
+    if d.get("subtitle"):
+        box(s, 0.92, 4.5, 6.9 if d.get("panel") else 11.6, 0.7, d["subtitle"], 20, "accent", bold=True)
+    if d.get("footer"):
+        box(s, 0.92, 6.55, 6.9 if d.get("panel") else 11.6, 0.5, d["footer"], 13.5, "muted")
+
+def kpi(prs, d, page):
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    cards = d["cards"]; n = len(cards)
+    cw = (11.93 - 0.35 * (n - 1)) / n
+    for i, c in enumerate(cards):
+        x = 0.7 + i * (cw + 0.35)
+        add_shadow(rect(s, x, 2.35, cw, 2.5, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
+        gradient_rect(s, x + 0.18, 2.35, cw - 0.36, 0.09, T["accent"], T["gold"])
+        vsize = 40 if len(c["value"]) <= 6 else (33 if len(c["value"]) <= 8 else 27)
+        box(s, x + 0.25, 2.8, cw - 0.5, 0.95, c["value"], vsize, "accent", bold=True)
+        box(s, x + 0.25, 3.85, cw - 0.5, 0.45, c["label"], 16, "ink", bold=True)
+        if c.get("sub"):
+            box(s, x + 0.25, 4.3, cw - 0.5, 0.45, c["sub"], 13, "muted")
+    if d.get("note"):
+        box(s, 0.7, 5.5, 11.93, 0.9, d["note"], 16, "muted", spacing=1.35)
+
+def bullets(prs, d, page):
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    y = 2.25
+    for idx, pt in enumerate(d.get("points", []), 1):
+        head, _, rest = pt.partition("：")
+        circ = gradient_rect(s, 0.72, y + 0.02, 0.42, 0.42, T["accent"], T["gold"],
+                             shape=MSO_SHAPE.OVAL)
+        tf = circ.text_frame; tf.word_wrap = False
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER; p.text = str(idx)
+        for r in p.runs:
+            r.font.name = FONT; r.font.size = Pt(15); r.font.bold = True
+            r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        if rest:
+            tb = s.shapes.add_textbox(Inches(1.42), Inches(y), Inches(11.15), Inches(0.95))
+            tf = tb.text_frame; tf.word_wrap = True
+            p = tf.paragraphs[0]; p.line_spacing = 1.25
+            r1 = p.add_run(); r1.text = head + "："
+            r1.font.name = FONT; r1.font.size = Pt(19); r1.font.bold = True; r1.font.color.rgb = C("accent")
+            r2 = p.add_run(); r2.text = rest
+            r2.font.name = FONT; r2.font.size = Pt(19); r2.font.color.rgb = C("ink")
+        else:
+            box(s, 1.42, y, 11.15, 0.95, pt, 19, "ink", spacing=1.25)
+        y += 0.88 if len(pt) <= 44 else 1.3
+    if d.get("note"):
+        box(s, 0.7, 6.5, 11.93, 0.45, d["note"], 13, "muted")
+
+def chart(prs, d, page):
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    cd = CategoryChartData(); cd.categories = d["categories"]
+    for ser in d["series"]:
+        cd.add_series(ser["name"], ser["values"])
+    ctype = {"bar": XL_CHART_TYPE.COLUMN_CLUSTERED, "line": XL_CHART_TYPE.LINE_MARKERS,
+             "donut": XL_CHART_TYPE.DOUGHNUT}.get(d.get("chart", "bar"), XL_CHART_TYPE.COLUMN_CLUSTERED)
+    gf = s.shapes.add_chart(ctype, Inches(0.9), Inches(2.15), Inches(11.5), Inches(4.35), cd)
+    ch = gf.chart
+    ch.has_legend = len(d["series"]) > 1
+    if ch.has_legend:
+        ch.legend.position = XL_LEGEND_POSITION.BOTTOM
+        ch.legend.font.name = FONT; ch.legend.font.size = Pt(13)
+        ch.legend.font.color.rgb = C("ink")
+    ch.has_title = False
+    if d.get("chart") == "donut":
+        pass
+    for ax in (() if d.get("chart") == "donut" else (ch.category_axis, ch.value_axis)):
+        ax.tick_labels.font.name = FONT; ax.tick_labels.font.size = Pt(13)
+        ax.tick_labels.font.color.rgb = C("ink")
+    if d.get("chart") != "donut":
+        ch.value_axis.has_major_gridlines = True
+        ch.value_axis.major_gridlines.format.line.color.rgb = C("muted")
+        ch.value_axis.major_gridlines.format.line.width = Pt(0.5)
+    if d.get("unit") and d.get("chart") != "donut":
+        ch.value_axis.has_title = True
+        ch.value_axis.axis_title.text_frame.text = d["unit"]
+        for p in ch.value_axis.axis_title.text_frame.paragraphs:
+            for r in p.runs:
+                r.font.name = FONT; r.font.size = Pt(12); r.font.color.rgb = C("muted")
+    if d.get("chart") == "donut":
+        ch.has_legend = True
+        ch.legend.position = XL_LEGEND_POSITION.BOTTOM
+        ch.legend.font.name = FONT; ch.legend.font.size = Pt(14)
+        ch.legend.font.color.rgb = C("ink")
+        ser = ch.series[0]
+        for i, pt in enumerate(ser.points):
+            pt.format.fill.solid()
+            pt.format.fill.fore_color.rgb = RGBColor(*T["chart"][i % len(T["chart"])])
+        ser.has_data_labels = True
+        dl = ser.data_labels
+        dl.show_value = True
+        dl.font.name = FONT; dl.font.size = Pt(13); dl.font.bold = True
+        dl.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    else:
+        for i, ser in enumerate(ch.series):
+            ser.format.fill.solid()
+            ser.format.fill.fore_color.rgb = RGBColor(*T["chart"][i % len(T["chart"])])
+            ser.has_data_labels = True
+            dl = ser.data_labels
+            dl.show_value = True; dl.position = XL_LABEL_POSITION.OUTSIDE_END
+            dl.font.name = FONT; dl.font.size = Pt(12); dl.font.color.rgb = C("ink")
+    if d.get("chart") == "donut" and d.get("center_label"):
+        box(s, 5.65, 3.72, 2.0, 0.6, d["center_label"], 24, "accent", bold=True,
+            align=PP_ALIGN.CENTER)
+        if d.get("center_sub"):
+            box(s, 5.65, 4.32, 2.0, 0.4, d["center_sub"], 12.5, "muted",
+                align=PP_ALIGN.CENTER)
+    if d.get("note"):
+        box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
+
+def table(prs, d, page):
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    rows, cols = len(d["rows"]) + 1, len(d["headers"])
+    gt = s.shapes.add_table(rows, cols, Inches(0.7), Inches(2.25), Inches(11.93), Inches(0.62 * rows)).table
+    for j, htxt in enumerate(d["headers"]):
+        c = gt.cell(0, j); c.text = htxt
+        c.fill.solid(); c.fill.fore_color.rgb = C("accent")
+        for p in c.text_frame.paragraphs:
+            p.alignment = PP_ALIGN.CENTER
+            for r in p.runs:
+                r.font.name = FONT; r.font.size = Pt(15); r.font.bold = True
+                r.font.color.rgb = RGBColor(*T.get("on_accent", (0xFF, 0xFF, 0xFF)))
+    for i, row in enumerate(d["rows"]):
+        for j, val in enumerate(row):
+            c = gt.cell(i + 1, j); c.text = str(val)
+            c.fill.solid(); c.fill.fore_color.rgb = C("card")
+            for p in c.text_frame.paragraphs:
+                p.alignment = PP_ALIGN.CENTER if j > 0 else PP_ALIGN.LEFT
+                for r in p.runs:
+                    r.font.name = FONT; r.font.size = Pt(15); r.font.color.rgb = C("ink")
+    if d.get("note"):
+        box(s, 0.7, 6.5, 11.93, 0.45, d["note"], 13, "muted")
+
+def progress(prs, d, page):
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    y = 2.3
+    for row in d["rows"]:
+        box(s, 0.7, y, 3.1, 0.5, row["label"], 17, "ink", bold=True)
+        rect(s, 3.95, y + 0.06, 6.4, 0.34, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+        frac = max(0.02, min(1.0, row["value"] / row["max"])) if row.get("max") else 0
+        gradient_rect(s, 3.95, y + 0.06, 6.4 * frac, 0.34, T["accent"], T["gold"],
+                      shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+        box(s, 10.6, y, 2.05, 0.5, row.get("display", str(row["value"])), 15, "accent", bold=True)
+        y += 0.82
+    if d.get("note"):
+        box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
+
+def image_side(prs, d, page):
+    s = blank(prs)
+    if d.get("image") and os.path.exists(d["image"]):
+        s.shapes.add_picture(d["image"], Inches(9.35), 0, Inches(3.98), H)
+        gradient_rect(s, 9.26, 0, 0.09, 7.5, T["accent"], T["gold"])
+    gradient_rect(s, 0.7, 0.58, 0.85, 0.09, T["accent"], T["gold"])
+    if d.get("kicker"):
+        box(s, 0.72, 0.8, 8.2, 0.4, d["kicker"], 13, "gold", bold=True)
+    box(s, 0.7, 1.14, 8.35, 1.3, d["title"], 29, "ink", bold=True, spacing=1.2)
+    y = 2.6
+    for idx, pt in enumerate(d.get("points", []), 1):
+        head, _, rest = pt.partition("：")
+        circ = gradient_rect(s, 0.72, y + 0.02, 0.42, 0.42, T["accent"], T["gold"],
+                             shape=MSO_SHAPE.OVAL)
+        tf = circ.text_frame; tf.word_wrap = False
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER; p.text = str(idx)
+        for r in p.runs:
+            r.font.name = FONT; r.font.size = Pt(15); r.font.bold = True
+            r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        tb = s.shapes.add_textbox(Inches(1.42), Inches(y), Inches(7.55), Inches(0.95))
+        tf2 = tb.text_frame; tf2.word_wrap = True
+        p2 = tf2.paragraphs[0]; p2.line_spacing = 1.25
+        if rest:
+            r1 = p2.add_run(); r1.text = head + "："
+            r1.font.name = FONT; r1.font.size = Pt(17.5); r1.font.bold = True
+            r1.font.color.rgb = C("accent")
+            r2 = p2.add_run(); r2.text = rest
+            r2.font.name = FONT; r2.font.size = Pt(17.5); r2.font.color.rgb = C("ink")
+        else:
+            p2.text = pt
+            for r in p2.runs:
+                r.font.name = FONT; r.font.size = Pt(17.5); r.font.color.rgb = C("ink")
+        y += 0.85 if len(pt) <= 36 else 1.25
+    if d.get("note"):
+        box(s, 0.7, 6.6, 8.3, 0.45, d["note"], 13, "muted")
+    gradient_rect(s, 0, 7.42, 9.35, 0.08, T["accent"], T["gold"])
+
+def statement(prs, d, page):
+    """Full-bleed image + huge statement — the wow page."""
+    s = blank(prs)
+    if d.get("image") and os.path.exists(d["image"]):
+        s.shapes.add_picture(d["image"], 0, 0, W, H)
+    alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), 66, shape=MSO_SHAPE.RECTANGLE)
+    gradient_rect(s, 0.9, 1.55, 0.95, 0.1, T["accent"], T["gold"])
+    if d.get("kicker"):
+        box(s, 0.92, 1.85, 11.5, 0.45, " ".join(d["kicker"]), 13, "accent", bold=True)
+    box(s, 0.9, 2.4, 11.6, 2.2, d["title"], 46, "ink", bold=True, spacing=1.25)
+    if d.get("subtitle"):
+        box(s, 0.92, 4.85, 10.8, 1.0, d["subtitle"], 19, RGBColor(0x5A, 0x47, 0x33), spacing=1.4)
+    gradient_rect(s, 0, 7.42, 13.33, 0.08, T["accent"], T["gold"])
+
+def timeline(prs, d, page):
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    items = d["items"]; n = len(items)
+    y = 3.55
+    gradient_rect(s, 1.0, y, 11.33, 0.07, T["accent"], T["gold"])
+    step = 11.33 / n
+    for i, it in enumerate(items):
+        cx = 1.0 + step * i + step / 2
+        circ = gradient_rect(s, cx - 0.31, y - 0.28, 0.62, 0.62, T["accent"], T["gold"],
+                             shape=MSO_SHAPE.OVAL)
+        add_shadow(circ)
+        tf = circ.text_frame; tf.word_wrap = False
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER; p.text = str(i + 1)
+        for r in p.runs:
+            r.font.name = FONT; r.font.size = Pt(19); r.font.bold = True
+            r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        box(s, cx - step / 2 + 0.12, y - 1.25, step - 0.24, 0.5, it["when"], 17,
+            "accent", bold=True, align=PP_ALIGN.CENTER)
+        box(s, cx - step / 2 + 0.12, y + 0.62, step - 0.24, 1.5, it["what"], 15.5,
+            "ink", align=PP_ALIGN.CENTER, spacing=1.3)
+    if d.get("note"):
+        box(s, 0.7, 6.55, 11.93, 0.45, d["note"], 13, "muted")
+
+def hero(prs, d, page):
+    """Keynote-style giant-number page: one number, one line, nothing else."""
+    s = blank(prs)
+    alpha_shape(s, 9.9, -2.4, 5.8, 5.8, T["gold"], 10)
+    alpha_shape(s, -2.2, 4.9, 4.6, 4.6, T["accent"], 7)
+    if d.get("kicker"):
+        box(s, 0.9, 1.35, 11.5, 0.45, " ".join(d["kicker"]), 13, "gold", bold=True,
+            align=PP_ALIGN.CENTER)
+    box(s, 0.9, 2.05, 11.53, 2.3, d["value"], 110, "accent", bold=True,
+        align=PP_ALIGN.CENTER)
+    gradient_rect(s, 6.24, 4.62, 0.85, 0.09, T["accent"], T["gold"])
+    box(s, 1.9, 4.95, 9.53, 1.1, d["label"], 24, "ink", bold=True,
+        align=PP_ALIGN.CENTER, spacing=1.3)
+    if d.get("sub"):
+        box(s, 1.9, 6.05, 9.53, 0.5, d["sub"], 15, "muted", align=PP_ALIGN.CENTER)
+    gradient_rect(s, 0, 7.42, 13.33, 0.08, T["accent"], T["gold"])
+
+def chart_insight(prs, d, page):
+    """Chart left + structured analysis panel right — department-report style."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    cd = CategoryChartData(); cd.categories = d["categories"]
+    for ser in d["series"]:
+        cd.add_series(ser["name"], ser["values"])
+    ctype = {"bar": XL_CHART_TYPE.COLUMN_CLUSTERED, "line": XL_CHART_TYPE.LINE_MARKERS,
+             "donut": XL_CHART_TYPE.DOUGHNUT}.get(d.get("chart", "bar"), XL_CHART_TYPE.COLUMN_CLUSTERED)
+    gf = s.shapes.add_chart(ctype, Inches(0.7), Inches(2.2), Inches(7.6), Inches(4.3), cd)
+    ch = gf.chart
+    ch.has_legend = len(d["series"]) > 1
+    if ch.has_legend:
+        ch.legend.position = XL_LEGEND_POSITION.BOTTOM
+        ch.legend.font.name = FONT; ch.legend.font.size = Pt(12)
+        ch.legend.font.color.rgb = C("ink")
+    ch.has_title = False
+    if d.get("chart") != "donut":
+        for ax in (ch.category_axis, ch.value_axis):
+            ax.tick_labels.font.name = FONT; ax.tick_labels.font.size = Pt(12)
+            ax.tick_labels.font.color.rgb = C("ink")
+        ch.value_axis.has_major_gridlines = True
+        ch.value_axis.major_gridlines.format.line.color.rgb = C("muted")
+        ch.value_axis.major_gridlines.format.line.width = Pt(0.5)
+        if d.get("unit"):
+            ch.value_axis.has_title = True
+            ch.value_axis.axis_title.text_frame.text = d["unit"]
+            for p in ch.value_axis.axis_title.text_frame.paragraphs:
+                for r in p.runs:
+                    r.font.name = FONT; r.font.size = Pt(11); r.font.color.rgb = C("muted")
+    if d.get("chart") == "donut":
+        ch.has_legend = True
+        ch.legend.position = XL_LEGEND_POSITION.BOTTOM
+        ch.legend.font.name = FONT; ch.legend.font.size = Pt(12)
+        ch.legend.font.color.rgb = C("ink")
+        ser = ch.series[0]
+        for i, pt in enumerate(ser.points):
+            pt.format.fill.solid()
+            pt.format.fill.fore_color.rgb = RGBColor(*T["chart"][i % len(T["chart"])])
+        ser.has_data_labels = True
+        dl = ser.data_labels; dl.show_value = True
+        dl.font.name = FONT; dl.font.size = Pt(12); dl.font.bold = True
+        dl.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        if d.get("center_label"):
+            box(s, 3.5, 3.85, 2.0, 0.55, d["center_label"], 21, "accent", bold=True,
+                align=PP_ALIGN.CENTER)
+            if d.get("center_sub"):
+                box(s, 3.5, 4.42, 2.0, 0.35, d["center_sub"], 11.5, "muted",
+                    align=PP_ALIGN.CENTER)
+    else:
+        for i, ser in enumerate(ch.series):
+            ser.format.fill.solid()
+            ser.format.fill.fore_color.rgb = RGBColor(*T["chart"][i % len(T["chart"])])
+            ser.has_data_labels = True
+            dl = ser.data_labels
+            dl.show_value = True; dl.position = XL_LABEL_POSITION.OUTSIDE_END
+            dl.font.name = FONT; dl.font.size = Pt(11.5); dl.font.color.rgb = C("ink")
+    # analysis panel
+    px = 8.75
+    add_shadow(rect(s, px, 2.2, 3.88, 4.3, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
+    gradient_rect(s, px + 0.18, 2.2, 3.52, 0.09, T["accent"], T["gold"])
+    box(s, px + 0.32, 2.48, 3.3, 0.45, d.get("insight_title", "数据解读"), 16.5,
+        "accent", bold=True)
+    y = 3.02
+    for pt in d.get("insights", []):
+        rect(s, px + 0.34, y + 0.1, 0.11, 0.11, "gold")
+        box(s, px + 0.62, y, 3.05, 1.0, pt, 13.5, "ink", spacing=1.28)
+        y += 0.62 if len(pt) <= 24 else (0.88 if len(pt) <= 40 else 1.08)
+    if d.get("note"):
+        box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
+
+def bento(prs, d, page):
+    """Bento grid: varied-size cards, one hero cell — designed composition, not stacked text."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    cells = d["cells"]  # each: {value,label,sub,span} span 2 = wide hero
+    # layout: row1 hero(2) + normal, row2 three normals (for 5 cells); generic grid fallback
+    x0, y0, gap = 0.7, 2.2, 0.28
+    total_w = 11.93
+    if len(cells) == 5:
+        layout = [(0, 0, 2, 1), (2, 0, 1, 1), (0, 1, 1, 1), (1, 1, 1, 1), (2, 1, 1, 1)]
+        cols, rows = 3, 2
+    else:
+        cols = 3; rows = (len(cells) + cols - 1) // cols
+        layout = [(i % cols, i // cols, 1, 1) for i in range(len(cells))]
+    cw = (total_w - gap * (cols - 1)) / cols
+    chh = (4.25 - gap * (rows - 1)) / rows
+    for cell, (cx, cy, sx, sy) in zip(cells, layout):
+        x = x0 + cx * (cw + gap); y = y0 + cy * (chh + gap)
+        w = cw * sx + gap * (sx - 1); h = chh * sy + gap * (sy - 1)
+        if cell.get("hero"):
+            card = gradient_rect(s, x, y, w, h, T["accent"], T["gold"],
+                                 shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            add_shadow(card)
+            box(s, x + 0.4, y + 0.22, w - 0.8, 0.95, cell["value"], 46,
+                RGBColor(0xFF, 0xFF, 0xFF), bold=True)
+            box(s, x + 0.42, y + h - 0.78, w - 0.8, 0.45, cell["label"], 17,
+                RGBColor(0xFF, 0xFF, 0xFF), bold=True)
+            if cell.get("sub"):
+                box(s, x + 0.42, y + h - 0.42, w - 0.8, 0.35, cell["sub"], 13,
+                    RGBColor(0xFF, 0xF3, 0xE2))
+        else:
+            add_shadow(rect(s, x, y, w, h, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
+            gradient_rect(s, x + 0.22, y + 0.2, 0.5, 0.08, T["accent"], T["gold"])
+            box(s, x + 0.3, y + 0.42, w - 0.6, 0.85, cell["value"], 34, "accent", bold=True)
+            box(s, x + 0.32, y + h - 0.82, w - 0.6, 0.45, cell["label"], 15.5, "ink", bold=True)
+            if cell.get("sub"):
+                box(s, x + 0.32, y + h - 0.45, w - 0.6, 0.35, cell["sub"], 12.5, "muted")
+    if d.get("note"):
+        box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
+
+def compare(prs, d, page):
+    """Two-column VS comparison with center badge."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    for side, x in (("left", 0.7), ("right", 6.95)):
+        col = d[side]
+        hero = side == "right"
+        if hero:
+            add_shadow(gradient_rect(s, x, 2.25, 5.68, 4.15, T["accent"], T["gold"],
+                                     shape=MSO_SHAPE.ROUNDED_RECTANGLE))
+            tc, sc = RGBColor(0xFF, 0xFF, 0xFF), RGBColor(0xFF, 0xF3, 0xE2)
+        else:
+            add_shadow(rect(s, x, 2.25, 5.68, 4.15, "card",
+                            shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
+            tc, sc = C("ink"), C("muted")
+        box(s, x + 0.45, 2.6, 4.8, 0.6, col["head"], 24, tc, bold=True)
+        box(s, x + 0.45, 3.25, 4.8, 0.45, col.get("sub", ""), 14.5, sc)
+        y = 3.95
+        for pt in col["points"]:
+            box(s, x + 0.45, y, 0.4, 0.4, "✓" if hero else "✕", 16,
+                tc if hero else C("accent"), bold=True)
+            box(s, x + 0.88, y + 0.02, 4.45, 0.55, pt, 15.5, tc)
+            y += 0.58
+    badge = gradient_rect(s, 6.32, 3.95, 0.7, 0.7, T["gold"], T["accent"],
+                          shape=MSO_SHAPE.OVAL)
+    add_shadow(badge)
+    tf = badge.text_frame; tf.word_wrap = False
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER; p.text = "VS"
+    for r in p.runs:
+        r.font.name = FONT; r.font.size = Pt(17); r.font.bold = True
+        r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    if d.get("note"):
+        box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
+
+def flow(prs, d, page):
+    """Chevron process diagram."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    steps = d["steps"]; n = len(steps)
+    total_w, gap = 11.93, 0.18
+    cw = (total_w - gap * (n - 1)) / n
+    for i, st in enumerate(steps):
+        x = 0.7 + i * (cw + gap)
+        grad_from = tuple(int(T["accent"][k] + (T["gold"][k] - T["accent"][k]) * i / max(1, n - 1)) for k in range(3))
+        grad_to = tuple(int(T["accent"][k] + (T["gold"][k] - T["accent"][k]) * (i + 1) / max(1, n)) for k in range(3))
+        chev = gradient_rect(s, x, 2.7, cw, 1.15, grad_from, grad_to, shape=MSO_SHAPE.CHEVRON)
+        add_shadow(chev)
+        tf = chev.text_frame; tf.word_wrap = True
+        tf.margin_left = Inches(0.32); tf.margin_right = Inches(0.1)
+        p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER; p.text = st["head"]
+        for r in p.runs:
+            r.font.name = FONT; r.font.size = Pt(18); r.font.bold = True
+            r.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        box(s, x + 0.15, 4.15, cw - 0.3, 1.6, st["what"], 14.5, "ink",
+            align=PP_ALIGN.CENTER, spacing=1.35)
+    if d.get("note"):
+        box(s, 0.7, 6.15, 11.93, 0.6, d["note"], 14, "muted", align=PP_ALIGN.CENTER)
+
+def _morph_transition(slide):
+    from lxml import etree
+    xml = ('<p:transition xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+           'xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" '
+           'spd="slow"><p14:morph type="byObject"/></p:transition>')
+    el = etree.fromstring(xml)
+    slide._element.insert(2, el)
+
+def _picture_fill_run(run, slide, image_path):
+    """Fill text glyphs with a picture (THANKS-style)."""
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    _, rId = slide.part.get_or_add_image_part(image_path)
+    rPr = run._r.get_or_add_rPr()
+    for tag in ("a:solidFill", "a:noFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"):
+        e = rPr.find(qn(tag))
+        if e is not None:
+            rPr.remove(e)
+    blip = etree.fromstring(
+        '<a:blipFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        'rotWithShape="1"><a:blip r:embed="%s"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>' % rId)
+    ln = rPr.find(qn("a:ln"))
+    if ln is not None:
+        ln.addnext(blip)
+    else:
+        rPr.insert(0, blip)
+
+def closing_morph(prs, d):
+    """Cinematic closing: full-bleed image + line, morphs into giant picture-filled THANKS."""
+    img = d["image"]
+    s1 = blank(prs)
+    s1.shapes.add_picture(img, 0, 0, W, H)
+    box(s1, 1.2, 2.55, 10.93, 1.3, d.get("line", "愿你我携手赴青云"), 54,
+        RGBColor(0xFF, 0xFF, 0xFF), bold=True, align=PP_ALIGN.CENTER)
+    if d.get("sub"):
+        box(s1, 1.2, 3.95, 10.93, 0.55, d["sub"], 16,
+            RGBColor(0xFF, 0xF3, 0xE2), align=PP_ALIGN.CENTER)
+    s2 = blank(prs)
+    rect(s2, 0, 0, 13.333, 7.5, RGBColor(0x0A, 0x0A, 0x0C))
+    tb = s2.shapes.add_textbox(Inches(0.4), Inches(2.15), Inches(12.53), Inches(2.6))
+    tf = tb.text_frame; tf.word_wrap = False
+    p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
+    run = p.add_run(); run.text = d.get("word", "THANKS")
+    run.font.name = "Arial Black"; run.font.size = Pt(150); run.font.bold = True
+    _picture_fill_run(run, s2, img)
+    if d.get("sub2"):
+        box(s2, 1.2, 5.15, 10.93, 0.55, d["sub2"], 17,
+            RGBColor(0xD8, 0xD8, 0xDE), align=PP_ALIGN.CENTER)
+    _morph_transition(s2)
+
+def closing(prs, d):
+    s = blank(prs)
+    if d.get("image") and os.path.exists(d["image"]):
+        s.shapes.add_picture(d["image"], 0, 0, W, H)
+    rect(s, 6.32, 2.62, 0.7, 0.09, "accent")
+    box(s, 0.9, 2.95, 11.53, 1.1, d["title"], 42, "ink", bold=True, align=PP_ALIGN.CENTER)
+    if d.get("subtitle"):
+        box(s, 0.9, 4.25, 11.53, 0.7, d["subtitle"], 20, "gold", align=PP_ALIGN.CENTER)
+
+def add_transition(slide, kind="fade"):
+    """Native slide transition via DrawingML/PresentationML XML."""
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    sld = slide._element
+    el = sld.find(qn("p:transition"))
+    if el is not None:
+        return  # keep existing (e.g. morph)
+    inner = {"fade": '<p:fade thruBlk="1"/>',
+             "push": '<p:push orient="horz" dir="l"/>',
+             "wipe": '<p:wipe thruBlk="1"/>',
+             "cover": '<p:cover orient="horz" dir="l"/>'}.get(kind, '<p:fade thruBlk="1"/>')
+    xml = (f'<p:transition xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+           f'spd="med" advClick="1">{inner}</p:transition>')
+    trans = etree.fromstring(xml)
+    timing = sld.find(qn("p:timing"))
+    if timing is not None:
+        timing.addprevious(trans)
+    else:
+        sld.append(trans)
+
+def add_entrance_animations(slide):
+    """Fade-in entrance for content shapes, one click per shape group order."""
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    def _animatable(sh):
+        if not sh.width or sh.width <= Inches(0.3):
+            return False
+        if sh.has_text_frame and sh.text_frame.text.strip():
+            return True
+        if sh.has_chart or sh.has_table:
+            return True
+        return sh.shape_type == 13 and sh.width > Inches(3)  # big picture
+    shapes = [sh for sh in slide.shapes if _animatable(sh)]
+    if not shapes:
+        return
+    # group shapes into at most 6 click steps, fading in together per step
+    import math
+    per = max(1, math.ceil(len(shapes) / 6))
+    groups = [shapes[i:i + per] for i in range(0, len(shapes), per)]
+    nodes = []
+    nid = 3
+    for group in groups:
+        pars = []
+        for sh in group:
+            spid = sh.shape_id
+            pars.append(f'''
+            <p:par><p:cTn id="{nid+2}" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect">
+            <p:stCondLst><p:cond delay="0"/></p:stCondLst>
+            <p:childTnLst><p:set><p:cBhvr><p:cTn id="{nid+3}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>
+            <p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>
+            <p:to><p:strVal val="visible"/></p:to></p:set>
+            <p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{nid+4}" dur="650"/>
+            <p:tgtEl><p:spTgt spid="{spid}"/></p:tgtEl></p:cBhvr></p:animEffect>
+            </p:childTnLst></p:cTn></p:par>''')
+            nid += 5
+        nodes.append(f'''
+        <p:par><p:cTn id="{nid}" fill="hold"><p:stCondLst><p:cond delay="indefinite" evt="onClick"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:stCondLst>
+        <p:childTnLst><p:par><p:cTn id="{nid+1}" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst>
+        <p:childTnLst>{''.join(pars)}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>''')
+        nid += 2
+    xml = f'''<p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+    <p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>
+    <p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>
+    {''.join(nodes)}
+    </p:childTnLst></p:cTn>
+    <p:prevCondLst><p:cond delay="indefinite" evt="onPrevClick"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst>
+    <p:nextCondLst><p:cond delay="indefinite" evt="onNextClick"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst>
+    </p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>'''
+    sld = slide._element
+    old = sld.find(qn("p:timing"))
+    if old is not None:
+        sld.remove(old)
+    sld.append(etree.fromstring(xml))
+
+def add_shadow(shape, blur=90000, dist=38100, alpha=82000):
+    """Soft outer shadow via effectLst XML."""
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    spPr = shape.fill._xPr
+    xml = f'''<a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+    <a:outerShdw blurRad="{blur}" dist="{dist}" dir="5400000" rotWithShape="0">
+    <a:srgbClr val="8A6A3B"><a:alpha val="{alpha}"/></a:srgbClr></a:outerShdw></a:effectLst>'''
+    old = spPr.find(qn("a:effectLst"))
+    if old is not None:
+        spPr.remove(old)
+    spPr.append(etree.fromstring(xml))
+    return shape
+
+def main():
+    global T
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+    T = THEMES.get(data.get("theme", "wheat"), THEMES["wheat"])
+    prs = Presentation(); prs.slide_width, prs.slide_height = W, H
+    for i, d in enumerate(data["slides"], 1):
+        t = d["type"]
+        if t == "cover": cover(prs, d)
+        elif t == "kpi": kpi(prs, d, i)
+        elif t == "bullets": bullets(prs, d, i)
+        elif t == "chart": chart(prs, d, i)
+        elif t == "table": table(prs, d, i)
+        elif t == "progress": progress(prs, d, i)
+        elif t == "image_side": image_side(prs, d, i)
+        elif t == "statement": statement(prs, d, i)
+        elif t == "timeline": timeline(prs, d, i)
+        elif t == "hero": hero(prs, d, i)
+        elif t == "chart_insight": chart_insight(prs, d, i)
+        elif t == "bento": bento(prs, d, i)
+        elif t == "compare": compare(prs, d, i)
+        elif t == "flow": flow(prs, d, i)
+        elif t == "closing_morph": closing_morph(prs, d)
+        elif t == "closing": closing(prs, d)
+        else: raise ValueError(f"unknown slide type {t}")
+        if d.get("notes"):
+            ns = prs.slides[-1].notes_slide
+            ns.notes_text_frame.text = d["notes"]
+    if data.get("transitions", True):
+        kinds = ["fade", "push", "fade", "cover", "fade", "push"]
+        for i, slide in enumerate(prs.slides):
+            add_transition(slide, kinds[i % len(kinds)])
+    if data.get("animations", True):
+        for slide in prs.slides:
+            add_entrance_animations(slide)
+    prs.save(sys.argv[2])
+    print(f"saved {sys.argv[2]} with {len(data['slides'])} slides")
+
+if __name__ == "__main__":
+    main()
