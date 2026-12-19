@@ -48,6 +48,7 @@ def blank(prs):
 
 def box(s, x, y, w, h, text, size, color="ink", bold=False, align=PP_ALIGN.LEFT, spacing=1.3):
     tb = s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tb.fill.background(); tb.line.fill.background(); tb.shadow.inherit = False
     tf = tb.text_frame; tf.word_wrap = True
     for i, line in enumerate(str(text).split("\n")):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
@@ -645,19 +646,23 @@ def compare(prs, d, page):
         col = d[side]
         hero = side == "right"
         if hero:
-            add_shadow(gradient_rect(s, x, 2.25, 5.68, 4.15, T["accent"], T["gold"],
-                                     shape=MSO_SHAPE.ROUNDED_RECTANGLE))
-            tc, sc = RGBColor(0xFF, 0xFF, 0xFF), RGBColor(0xFF, 0xF3, 0xE2)
+            card_r = rect(s, x, 2.25, 5.68, 4.15, "accent",
+                          shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            card_r.adjustments[0] = 0.07
+            add_shadow(card_r)
+            tc, sc = RGBColor(0x2B, 0x1A, 0x08), RGBColor(0x4A, 0x2E, 0x12)
         else:
-            add_shadow(rect(s, x, 2.25, 5.68, 4.15, "card",
-                            shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold"))
+            card_l = rect(s, x, 2.25, 5.68, 4.15, "card",
+                          shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+            card_l.adjustments[0] = 0.07
+            add_shadow(card_l)
             tc, sc = C("ink"), C("muted")
         box(s, x + 0.45, 2.6, 4.8, 0.6, col["head"], 24, tc, bold=True)
         box(s, x + 0.45, 3.25, 4.8, 0.45, col.get("sub", ""), 14.5, sc)
         y = 3.95
         for pt in col["points"]:
             box(s, x + 0.45, y, 0.4, 0.4, "✓" if hero else "✕", 16,
-                tc if hero else C("accent"), bold=True)
+                RGBColor(0x2B, 0x1A, 0x08) if hero else C("accent"), bold=True)
             box(s, x + 0.88, y + 0.02, 4.45, 0.55, pt, 15.5, tc)
             y += 0.58
     badge = gradient_rect(s, 6.32, 3.95, 0.7, 0.7, T["gold"], T["accent"],
