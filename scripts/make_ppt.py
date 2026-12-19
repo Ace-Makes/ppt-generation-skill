@@ -148,7 +148,7 @@ def cover(prs, d):
             rect(s, 0, 0, 7.9, 7.5, "bg")
             gradient_rect(s, 7.9, 0, 0.09, 7.5, T["accent"], T["gold"])
     if d.get("style") == "full":
-        alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), 72, shape=MSO_SHAPE.RECTANGLE)
+        alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), d.get("overlay", 72), shape=MSO_SHAPE.RECTANGLE)
         box(s, 1.67, 1.55, 10, 0.6, "2 0 2 6", 22, "accent", bold=True, align=PP_ALIGN.CENTER)
         gradient_rect(s, 6.24, 2.32, 0.85, 0.09, T["accent"], T["gold"])
         box(s, 1.17, 2.62, 11, 1.5, d["title"], 52, "ink", bold=True, align=PP_ALIGN.CENTER, spacing=1.2)
@@ -757,7 +757,7 @@ def closing(prs, d):
     s = blank(prs)
     if d.get("image") and os.path.exists(d["image"]):
         s.shapes.add_picture(d["image"], 0, 0, W, H)
-    alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), 72, shape=MSO_SHAPE.RECTANGLE)
+    alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), d.get("overlay", 72), shape=MSO_SHAPE.RECTANGLE)
     # thin double frame
     for inset, wd in ((0.32, 1.5), (0.42, 0.75)):
         fr = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(inset), Inches(inset),
