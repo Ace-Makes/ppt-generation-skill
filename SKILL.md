@@ -53,6 +53,9 @@ description: 把 Word/Excel/一段文字生成排版精美的 PPTX，也可美�
 - python-pptx 装在本目录 `.venv`，用 `.venv/bin/python scripts/make_ppt.py slides.json out.pptx`。
 - 背景图预处理：`scripts/prep_image.py in.jpg out.jpg`（16:9 裁切+淡化烘焙，--blend 调强度，--crop-only 只裁切）
 - 示例：`examples/sample_slides.json` + `examples/sample_deck.pptx`
+- 附录/隐藏页：slides.json 每页可加 `"appendix": true` 或 `"hidden": true`，放映时跳过、备份数据用；目录页可标注"附录"入口
+- 图标：bullets 页可加 `"icons": {"1":"★","2":"▲"}` 用符号替代数字圆圈（★▲●◆✓✚⚑ 等 WPS 可渲染符号）
+- 文件工具 `scripts/deck_tools.py`：audience（听众版：去备注+删隐藏页）、merge（合并两份，图片图表需复查）、split（保留前 N 页）、check（页数/隐藏/备注概览）
 - 预览自检：`soffice --headless --convert-to pdf` + `pdftoppm -png -r 70` 逐页看图。
 - slides.json：`{"theme":"premium_light","slides":[...]}`，每页 type + kicker/title + 对应字段（cards/cells/rows/points/steps/items/hero 等，见脚本）。
 
