@@ -21,19 +21,19 @@ THEMES = {
                   gold=(0xD4,0xAF,0x37), muted=(0xA8,0x97,0x7E), card=(0x24,0x1D,0x15),
                   on_accent=(0x14,0x10,0x0C),
                   chart=[(0xE8,0x9A,0x3C),(0xD4,0xAF,0x37),(0x9B,0xB8,0x6E),(0x7E,0x9F,0xB8)]),
-    "premium_light": dict(bg=(0xFD,0xFB,0xF6), ink=(0x2B,0x21,0x18), accent=(0xD9,0x6C,0x1E),
+    "premium_light": dict(decor="rings", bg=(0xFD,0xFB,0xF6), ink=(0x2B,0x21,0x18), accent=(0xD9,0x6C,0x1E),
                   gold=(0xB8,0x8A,0x1E), muted=(0x8A,0x7A,0x68), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0xD9,0x6C,0x1E),(0xC9,0xA2,0x27),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99),(0xC8,0xB8,0xA0)]),
-    "fresh_green": dict(bg=(0xF7,0xFA,0xF4), ink=(0x1E,0x2E,0x22), accent=(0x2E,0x7D,0x4F),
+    "fresh_green": dict(decor="leaf", bg=(0xF7,0xFA,0xF4), ink=(0x1E,0x2E,0x22), accent=(0x2E,0x7D,0x4F),
                   gold=(0x8A,0xB8,0x4A), muted=(0x6E,0x7F,0x72), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0x2E,0x7D,0x4F),(0x8A,0xB8,0x4A),(0xD9,0xA4,0x41),(0x5B,0x7C,0x99),(0xA8,0xB8,0xA0)]),
-    "blue_business": dict(bg=(0xF6,0xF8,0xFB), ink=(0x1C,0x28,0x38), accent=(0x1F,0x5C,0x99),
+    "blue_business": dict(decor="geo", bg=(0xF6,0xF8,0xFB), ink=(0x1C,0x28,0x38), accent=(0x1F,0x5C,0x99),
                   gold=(0x4A,0x90,0xC4), muted=(0x6E,0x7C,0x8C), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0x1F,0x5C,0x99),(0x4A,0x90,0xC4),(0x7A,0x9B,0x57),(0xD9,0xA4,0x41),(0xA8,0xB4,0xC0)]),
-    "red_brown": dict(bg=(0xFB,0xF7,0xF4), ink=(0x33,0x1E,0x18), accent=(0xA6,0x34,0x1F),
+    "red_brown": dict(decor="frame", bg=(0xFB,0xF7,0xF4), ink=(0x33,0x1E,0x18), accent=(0xA6,0x34,0x1F),
                   gold=(0xC4,0x7A,0x3A), muted=(0x8C,0x74,0x68), card=(0xFF,0xFF,0xFF),
                   on_accent=(0xFF,0xFF,0xFF),
                   chart=[(0xA6,0x34,0x1F),(0xC4,0x7A,0x3A),(0x7A,0x9B,0x57),(0x5B,0x7C,0x99),(0xB8,0xA8,0x98)]),
@@ -56,12 +56,12 @@ def box(s, x, y, w, h, text, size, color="ink", bold=False, align=PP_ALIGN.LEFT,
         p.text = line; p.alignment = align; p.line_spacing = spacing
         for r in p.runs:
             r.font.name = FONT; r.font.size = Pt(size); r.font.bold = bold
-            r.font.color.rgb = C(color) if isinstance(color, str) else color
+            r.font.color.rgb = C(color) if isinstance(color, str) else RGBColor(*color)
     return tb
 
 def rect(s, x, y, w, h, color, shape=MSO_SHAPE.RECTANGLE, line=None):
     sh = s.shapes.add_shape(shape, Inches(x), Inches(y), Inches(w), Inches(h))
-    sh.fill.solid(); sh.fill.fore_color.rgb = C(color) if isinstance(color, str) else color
+    sh.fill.solid(); sh.fill.fore_color.rgb = C(color) if isinstance(color, str) else RGBColor(*color)
     if line:
         sh.line.color.rgb = C(line); sh.line.width = Pt(1)
     else:
@@ -122,12 +122,36 @@ def header(s, title, page, kicker=None):
     alpha_shape(s, 10.6, -1.9, 4.6, 4.6, T["gold"], 13)
     alpha_shape(s, 11.9, -1.2, 3.2, 3.2, T["accent"], 10)
     alpha_shape(s, -1.7, 5.6, 3.4, 3.4, T["gold"], 9)
-    for d, off in ((2.6, -1.5), (1.9, -1.05), (1.2, -0.6)):
-        ring = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(13.33 + off - d / 2), Inches(off - d / 2 + 0.4),
-                                  Inches(d), Inches(d))
-        ring.fill.background()
-        ring.line.color.rgb = C("gold"); ring.line.width = Pt(1.25)
-        ring.shadow.inherit = False
+    decor = T.get("decor", "rings")
+    if decor == "rings":
+        for d, off in ((2.6, -1.5), (1.9, -1.05), (1.2, -0.6)):
+            ring = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(13.33 + off - d / 2), Inches(off - d / 2 + 0.4),
+                                      Inches(d), Inches(d))
+            ring.fill.background()
+            ring.line.color.rgb = C("gold"); ring.line.width = Pt(1.25)
+            ring.shadow.inherit = False
+    elif decor == "leaf":
+        for i, (w, x, y) in enumerate(((2.4, 11.6, -0.9), (1.7, 12.3, -0.55), (1.1, 12.85, -0.3))):
+            leaf = s.shapes.add_shape(MSO_SHAPE.TEAR, Inches(x), Inches(y), Inches(w), Inches(w * 0.62))
+            leaf.rotation = 128 + i * 14
+            leaf.fill.background()
+            leaf.line.color.rgb = C("gold"); leaf.line.width = Pt(1.25)
+            leaf.shadow.inherit = False
+    elif decor == "geo":
+        for i, (w, x) in enumerate(((1.5, 12.35), (1.05, 12.8), (0.62, 13.08))):
+            tri = s.shapes.add_shape(MSO_SHAPE.RIGHT_TRIANGLE, Inches(x), Inches(-0.25 - i * 0.12),
+                                     Inches(w), Inches(w))
+            tri.rotation = 90
+            tri.fill.background()
+            tri.line.color.rgb = C("gold"); tri.line.width = Pt(1.25)
+            tri.shadow.inherit = False
+    elif decor == "frame":
+        for i, inset in enumerate((0.28, 0.44)):
+            fr = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(12.15 + inset * 0.4), Inches(-0.9 + inset),
+                                    Inches(1.9 - inset), Inches(1.9 - inset))
+            fr.fill.background()
+            fr.line.color.rgb = C("gold"); fr.line.width = Pt(1.25)
+            fr.shadow.inherit = False
     box(s, 11.35, 0.28, 1.75, 1.1, f"{page:02d}", 54, RGBColor(0xEF, 0xDF, 0xC2),
         bold=True, align=PP_ALIGN.RIGHT)
     gradient_rect(s, 0.7, 0.58, 0.85, 0.09, T["accent"], T["gold"])
@@ -868,6 +892,99 @@ def add_shadow(shape, blur=90000, dist=38100, alpha=82000):
     spPr.append(etree.fromstring(xml))
     return shape
 
+
+def _lerp(c1, c2, t):
+    return tuple(int(a + (b - a) * t) for a, b in zip(c1, c2))
+
+def stairs(prs, d, page):
+    """Ascending steps: phased goals / roadmap. steps: [{head, what}]"""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    steps = d.get("steps", []); n = max(len(steps), 1)
+    x0, total_w, base = 0.85, 11.6, 6.35
+    w = total_w / n
+    for i, st in enumerate(steps):
+        h = 1.15 + i * (2.5 / max(n - 1, 1))
+        col = _lerp(T["accent"], T["gold"], i / max(n - 1, 1))
+        rect(s, x0 + i * w + 0.06, base - h, w - 0.12, h, col, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+        box(s, x0 + i * w + 0.16, base - h + 0.18, w - 0.32, 0.55, st["head"], 18,
+            T.get("on_accent", (255,255,255)), bold=True, align=PP_ALIGN.CENTER)
+        box(s, x0 + i * w + 0.14, base + 0.14, w - 0.28, 0.85, st.get("what", ""), 13.5,
+            "ink", align=PP_ALIGN.CENTER, spacing=1.2)
+    if d.get("note"):
+        box(s, 0.7, 6.62, 11.93, 0.4, d["note"], 13, "muted")
+
+def pyramid(prs, d, page):
+    """Layered hierarchy. layers: [{head, what}] top first."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    layers = d.get("layers", []); n = max(len(layers), 1)
+    cx, top, lh = 4.6, 2.25, min(0.95, 4.3 / n)
+    for i, la in enumerate(layers):
+        w = 2.3 + i * (4.6 / max(n - 1, 1)) if n > 1 else 5.0
+        col = _lerp(T["gold"], T["accent"], i / max(n - 1, 1))
+        rect(s, cx - w / 2, top + i * (lh + 0.1), w, lh, col, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+        box(s, cx - w / 2, top + i * (lh + 0.1) + lh / 2 - 0.26, w, 0.52, la["head"], 17,
+            T.get("on_accent", (255,255,255)), bold=True, align=PP_ALIGN.CENTER)
+        if la.get("what"):
+            box(s, 8.55, top + i * (lh + 0.1) + lh / 2 - 0.42, 4.1, 0.85, la["what"], 14,
+                "ink", spacing=1.2)
+
+def funnel(prs, d, page):
+    """Conversion funnel. stages: [{head, value, what}]"""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    stages = d.get("stages", []); n = max(len(stages), 1)
+    cx, top, lh = 4.7, 2.2, min(0.92, 4.4 / n)
+    for i, st in enumerate(stages):
+        w = 6.6 - i * (3.6 / max(n - 1, 1)) if n > 1 else 6.0
+        col = _lerp(T["accent"], T["gold"], i / max(n - 1, 1))
+        rect(s, cx - w / 2, top + i * (lh + 0.1), w, lh, col, shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+        label = st["head"] + ("　" + str(st["value"]) if st.get("value") else "")
+        box(s, cx - w / 2, top + i * (lh + 0.1) + lh / 2 - 0.26, w, 0.52, label, 17,
+            T.get("on_accent", (255,255,255)), bold=True, align=PP_ALIGN.CENTER)
+        if st.get("what"):
+            box(s, 8.6, top + i * (lh + 0.1) + lh / 2 - 0.42, 4.0, 0.85, st["what"], 14,
+                "ink", spacing=1.2)
+
+def matrix(prs, d, page):
+    """2x2 quadrant. cells: [{head, points}] x_label/y_label optional."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    cells = d.get("cells", [])
+    pos = [(1.15, 2.3), (6.95, 2.3), (1.15, 4.62), (6.95, 4.62)]
+    for i, cell in enumerate(cells[:4]):
+        x, y = pos[i]
+        hero = i == d.get("hero", 1)
+        rect(s, x, y, 5.25, 2.12, "accent" if hero else "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+        tc = T.get("on_accent", (255,255,255)) if hero else "ink"
+        box(s, x + 0.32, y + 0.2, 4.6, 0.5, cell["head"], 18, tc, bold=True)
+        pts = cell.get("points", [])
+        box(s, x + 0.32, y + 0.78, 4.65, 1.2, "\n".join("· " + p for p in pts), 14, tc, spacing=1.25)
+    if d.get("x_label"):
+        box(s, 1.15, 6.82, 11.05, 0.35, d["x_label"], 12.5, "muted", align=PP_ALIGN.CENTER)
+
+def bigstat(prs, d, page):
+    """One huge number + supporting points. value, label, points."""
+    s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+    box(s, 0.7, 2.5, 6.2, 1.9, str(d.get("value", "")), 88, "accent", bold=True)
+    box(s, 0.75, 4.45, 6.0, 0.6, d.get("label", ""), 19, "ink", bold=True)
+    if d.get("sub"):
+        box(s, 0.75, 5.1, 5.9, 0.9, d["sub"], 15, "muted", spacing=1.3)
+    pts = d.get("points", [])
+    y = 2.65
+    for pt in pts:
+        head, _, rest = pt.partition("：")
+        circ = gradient_rect(s, 7.5, y + 0.02, 0.36, 0.36, T["accent"], T["gold"], shape=MSO_SHAPE.OVAL)
+        if rest:
+            tb = s.shapes.add_textbox(Inches(8.1), Inches(y), Inches(4.5), Inches(0.95))
+            tf = tb.text_frame; tf.word_wrap = True
+            p = tf.paragraphs[0]; p.line_spacing = 1.25
+            r1 = p.add_run(); r1.text = head + "："
+            r1.font.name = FONT; r1.font.size = Pt(16.5); r1.font.bold = True; r1.font.color.rgb = C("accent")
+            r2 = p.add_run(); r2.text = rest
+            r2.font.name = FONT; r2.font.size = Pt(16.5); r2.font.color.rgb = C("ink")
+        else:
+            box(s, 8.1, y, 4.5, 0.95, pt, 16.5, "ink", spacing=1.25)
+        y += 0.95 if len(pt) <= 30 else 1.35
+
+
 def main():
     global T, BRAND
     data = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -894,6 +1011,11 @@ def main():
         elif t == "compare": compare(prs, d, i)
         elif t == "flow": flow(prs, d, i)
         elif t == "closing_morph": closing_morph(prs, d)
+        elif t == "stairs": stairs(prs, d, i)
+        elif t == "pyramid": pyramid(prs, d, i)
+        elif t == "funnel": funnel(prs, d, i)
+        elif t == "matrix": matrix(prs, d, i)
+        elif t == "bigstat": bigstat(prs, d, i)
         elif t == "closing": closing(prs, d)
         else: raise ValueError(f"unknown slide type {t}")
         if d.get("notes"):
