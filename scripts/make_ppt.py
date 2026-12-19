@@ -309,7 +309,9 @@ def chart(prs, d, page):
     for ser in d["series"]:
         cd.add_series(ser["name"], ser["values"])
     ctype = {"bar": XL_CHART_TYPE.COLUMN_CLUSTERED, "line": XL_CHART_TYPE.LINE_MARKERS,
-             "donut": XL_CHART_TYPE.DOUGHNUT}.get(d.get("chart", "bar"), XL_CHART_TYPE.COLUMN_CLUSTERED)
+             "donut": XL_CHART_TYPE.DOUGHNUT, "hbar": XL_CHART_TYPE.BAR_CLUSTERED,
+             "stacked": XL_CHART_TYPE.COLUMN_STACKED,
+             "stacked100": XL_CHART_TYPE.COLUMN_STACKED_100}.get(d.get("chart", "bar"), XL_CHART_TYPE.COLUMN_CLUSTERED)
     gf = s.shapes.add_chart(ctype, Inches(0.9), Inches(2.15), Inches(11.5), Inches(4.35), cd)
     ch = gf.chart
     ch.has_legend = len(d["series"]) > 1
@@ -552,7 +554,9 @@ def chart_insight(prs, d, page):
     for ser in d["series"]:
         cd.add_series(ser["name"], ser["values"])
     ctype = {"bar": XL_CHART_TYPE.COLUMN_CLUSTERED, "line": XL_CHART_TYPE.LINE_MARKERS,
-             "donut": XL_CHART_TYPE.DOUGHNUT}.get(d.get("chart", "bar"), XL_CHART_TYPE.COLUMN_CLUSTERED)
+             "donut": XL_CHART_TYPE.DOUGHNUT, "hbar": XL_CHART_TYPE.BAR_CLUSTERED,
+             "stacked": XL_CHART_TYPE.COLUMN_STACKED,
+             "stacked100": XL_CHART_TYPE.COLUMN_STACKED_100}.get(d.get("chart", "bar"), XL_CHART_TYPE.COLUMN_CLUSTERED)
     gf = s.shapes.add_chart(ctype, Inches(0.7), Inches(2.2), Inches(7.6), Inches(4.3), cd)
     ch = gf.chart
     ch.has_legend = len(d["series"]) > 1

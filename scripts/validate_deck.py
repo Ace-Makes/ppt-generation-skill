@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Mechanical deck QA: out-of-bounds shapes, likely text overflow, empty slides,
-residual placeholder text. Usage: validate_deck.py deck.pptx"""
+residual placeholder text, and (with slides.json) data slides missing a source.
+Usage: validate_deck.py deck.pptx [slides.json]"""
+import json
 import sys
 from pptx import Presentation
 from pptx.util import Emu
@@ -17,7 +19,20 @@ def est_lines(text, width_in, size_pt):
         lines += max(1, -(-int(w * 100) // max(int(width_in * 100), 1)))
     return lines
 
-def main(path):
+DATA_TYPES = ("hero_cards", "chart_insight", "table", "bigstat", "progress", "funnel")
+
+def check_sources(slides_json):
+    with open(slides_json, encoding="utf-8") as f:
+        data = json.load(f)
+    issues = []
+    if not data.get("sources"):
+        issues.append("slides.json: no top-level 'sources' (record source file/period/caliber)")
+    for i, s in enumerate(data.get("slides", []), 1):
+        if s.get("type") in DATA_TYPES and not (s.get("footer") or s.get("source")):
+            issues.append(f"p{i}: data slide ({s.get('type')}) missing footer/source provenance")
+    return issues
+
+def main(path, slides_json=None):
     prs = Presentation(path)
     W, H = prs.slide_width / EMU_IN, prs.slide_height / EMU_IN
     issues = []
@@ -51,6 +66,8 @@ def main(path):
                         issues.append(f"p{i}: residual placeholder '{t[:30]}'")
         if not texts:
             issues.append(f"p{i}: no text (empty slide?)")
+    if slides_json:
+        issues += check_sources(slides_json)
     if issues:
         print(f"{len(issues)} issue(s):")
         for s in issues:
@@ -60,4 +77,4 @@ def main(path):
     return 0
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None))
