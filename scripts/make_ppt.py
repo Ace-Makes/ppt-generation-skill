@@ -56,6 +56,8 @@ THEMES = {
 }
 T = None
 BRAND = ""
+SEED = 0
+LAYOUT = "varied"
 def C(key): return RGBColor(*T[key])
 
 def blank(prs):
@@ -135,6 +137,32 @@ def alpha_shape(s, x, y, w, h, rgb, alpha_pct, shape=MSO_SHAPE.OVAL):
 
 def header(s, title, page, kicker=None):
     decor = T.get("decor", "rings")
+    hv = (SEED + page) % 3 if LAYOUT == "varied" else 0
+    if hv == 2:
+        # top band header: accent band, white title
+        gradient_rect(s, 0, 0, 13.33, 1.95, T["accent"], T["gold"])
+        box(s, 11.35, 0.35, 1.75, 1.1, f"{page:02d}", 54, RGBColor(0xFF,0xFF,0xFF), bold=True, align=PP_ALIGN.RIGHT)
+        if kicker:
+            box(s, 0.72, 0.32, 10.5, 0.4, " ".join(kicker), 12.5, RGBColor(0xFF,0xF3,0xE2), bold=True)
+            box(s, 0.7, 0.72, 11.2, 0.95, title, 32, RGBColor(0xFF,0xFF,0xFF), bold=True)
+        else:
+            box(s, 0.7, 0.55, 11.2, 0.95, title, 32, RGBColor(0xFF,0xFF,0xFF), bold=True)
+        if BRAND:
+            box(s, 0.7, 7.02, 5.5, 0.32, BRAND, 9.5, "muted")
+        return
+    if hv == 1:
+        # left rail header: vertical accent bar, indented title
+        gradient_rect(s, 0, 0, 0.22, 7.5, T["accent"], T["gold"])
+        box(s, 11.35, 0.28, 1.75, 1.1, f"{page:02d}", 54, RGBColor(0xEF,0xDF,0xC2), bold=True, align=PP_ALIGN.RIGHT)
+        if kicker:
+            box(s, 0.95, 0.55, 10.5, 0.4, " ".join(kicker), 12.5, "gold", bold=True)
+            box(s, 0.92, 0.95, 11.6, 0.95, title, 32, "ink", bold=True)
+        else:
+            box(s, 0.92, 0.75, 11.6, 0.95, title, 32, "ink", bold=True)
+        gradient_rect(s, 0.95, 1.82, 1.6, 0.07, T["accent"], T["gold"])
+        if BRAND:
+            box(s, 0.95, 7.02, 5.5, 0.32, BRAND, 9.5, "muted")
+        return
     # background wash shape varies by decor family, not always semicircle blobs
     if decor in ("rings", "leaf", "arc"):
         alpha_shape(s, 10.6, -1.9, 4.6, 4.6, T["gold"], 13)
@@ -239,7 +267,7 @@ def cover(prs, d):
             gradient_rect(s, 7.9, 0, 0.09, 7.5, T["accent"], T["gold"])
     if d.get("style") == "full":
         alpha_shape(s, 0, 0, 13.33, 7.5, (0xFF, 0xFB, 0xF2), d.get("overlay", 72), shape=MSO_SHAPE.RECTANGLE)
-        box(s, 1.67, 1.55, 10, 0.6, "2 0 2 6", 22, "accent", bold=True, align=PP_ALIGN.CENTER)
+        box(s, 1.67, 1.55, 10, 0.6, " ".join(str(d.get("year", "2026"))), 22, "accent", bold=True, align=PP_ALIGN.CENTER)
         gradient_rect(s, 6.24, 2.32, 0.85, 0.09, T["accent"], T["gold"])
         box(s, 1.17, 2.62, 11, 1.5, d["title"], 52, "ink", bold=True, align=PP_ALIGN.CENTER, spacing=1.2)
         if d.get("subtitle"):
@@ -248,7 +276,7 @@ def cover(prs, d):
             box(s, 1.67, 6.55, 10, 0.5, d["footer"], 14, RGBColor(0x5A, 0x47, 0x33), align=PP_ALIGN.CENTER)
         gradient_rect(s, 0, 7.42, 13.33, 0.08, T["accent"], T["gold"])
         return
-    box(s, 0.82, 0.55, 6.9, 1.2, "2026", 66, RGBColor(0xF0, 0xE2, 0xC8), bold=True)
+    box(s, 0.82, 0.55, 6.9, 1.2, str(d.get("year", "2026")), 66, RGBColor(0xF0, 0xE2, 0xC8), bold=True)
     gradient_rect(s, 0.9, 2.02, 0.85, 0.09, T["accent"], T["gold"])
     box(s, 0.9, 2.3, 6.9 if d.get("panel") else 11.6, 1.9, d["title"], 44, "ink", bold=True, spacing=1.2)
     gradient_rect(s, 0, 7.42, 7.9 if d.get("panel") else 13.33, 0.08, T["accent"], T["gold"])
@@ -258,6 +286,26 @@ def cover(prs, d):
         box(s, 0.92, 6.55, 6.9 if d.get("panel") else 11.6, 0.5, d["footer"], 13.5, "muted")
 
 def kpi(prs, d, page):
+    if d.get("variant") == "bars":
+        import re as _re
+        s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+        cards = d["cards"]
+        vals = []
+        for c in cards:
+            m = _re.search(r"[\d.]+", str(c["value"])); vals.append(float(m.group()) if m else 0)
+        vmax = max(vals) or 1; rh = min(0.82, 3.7 / max(len(cards),1))
+        for i, c in enumerate(cards):
+            y = 2.32 + i * (rh + 0.24)
+            box(s, 0.7, y + 0.08, 2.1, 0.55, c["label"], 17, "ink", bold=True)
+            bw = 6.6 * vals[i] / vmax
+            bar = gradient_rect(s, 2.95, y, max(bw, 0.5), rh - 0.18, T["accent"], T["gold"], shape=MSO_SHAPE.ROUNDED_RECTANGLE)
+            bar.adjustments[0] = 0.25; add_shadow(bar)
+            box(s, 3.05 + max(bw,0.5), y + 0.02, 2.6, 0.6, c["value"], 26, "accent", bold=True)
+            if c.get("sub"):
+                box(s, 0.7, y + rh - 0.32, 2.1, 0.35, c["sub"], 11.5, "muted")
+        if d.get("note"):
+            box(s, 0.7, 6.62, 11.93, 0.45, d["note"], 13, "muted")
+        return
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
     cards = d["cards"]; n = len(cards)
     cw = (11.93 - 0.35 * (n - 1)) / n
@@ -274,6 +322,23 @@ def kpi(prs, d, page):
         box(s, 0.7, 5.5, 11.93, 0.9, d["note"], 16, "muted", spacing=1.35)
 
 def bullets(prs, d, page):
+    pts_all = d.get("points", [])
+    variant = d.get("variant") or ("cards" if (LAYOUT == "varied" and len(pts_all) >= 4 and (SEED + page) % 2 == 0) else "list")
+    if variant == "cards" and len(pts_all) >= 3:
+        s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+        cols = 2; rows = (len(pts_all) + 1) // 2
+        cw, chh = 5.82, min(1.95, 4.35 / rows)
+        for idx, pt in enumerate(pts_all):
+            head, _, rest = pt.partition("：")
+            x = 0.7 + (idx % cols) * (cw + 0.29); y = 2.3 + (idx // cols) * (chh + 0.25)
+            card = rect(s, x, y, cw, chh, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+            card.adjustments[0] = 0.07; add_shadow(card)
+            gradient_rect(s, x, y, 0.14, chh, T["accent"], T["gold"])
+            box(s, x + 0.38, y + 0.18, cw - 0.65, 0.5, head if rest else f"要点 {idx+1}", 18, "accent", bold=True)
+            box(s, x + 0.38, y + 0.72, cw - 0.65, chh - 0.85, rest if rest else pt, 15, "ink", spacing=1.3)
+        if d.get("note"):
+            box(s, 0.7, 6.62, 11.93, 0.45, d["note"], 13, "muted")
+        return
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
     pts = d.get("points", [])
     total = sum(0.88 if len(pt) <= 44 else 1.3 for pt in pts)
@@ -706,6 +771,18 @@ def hero_cards(prs, d, page):
         box(s, 0.7, 6.58, 11.93, 0.45, d["note"], 13, "muted")
 
 def toc(prs, d, page):
+    if d.get("variant") == "list" or (LAYOUT == "varied" and SEED % 2 == 1):
+        s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+        items = d["items"]; rh = min(1.25, 4.3 / max(len(items),1))
+        for i, it in enumerate(items):
+            y = 2.35 + i * (rh + 0.22)
+            row = rect(s, 0.7, y, 11.93, rh, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
+            row.adjustments[0] = 0.09; add_shadow(row)
+            box(s, 1.05, y + rh/2 - 0.42, 1.5, 0.85, f"{i+1:02d}", 38, "accent", bold=True)
+            box(s, 2.7, y + 0.16, 6.5, 0.55, it["head"], 21, "ink", bold=True)
+            box(s, 2.7, y + 0.72, 8.5, 0.45, it.get("sub",""), 14, "muted")
+            gradient_rect(s, 12.15, y + 0.22, 0.09, rh - 0.44, T["accent"], T["gold"])
+        return
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
     items = d["items"]; n = len(items)
     cw = (11.93 - 0.28 * (n - 1)) / n
@@ -778,7 +855,25 @@ def compare(prs, d, page):
         box(s, 0.7, 6.6, 11.93, 0.45, d["note"], 13, "muted")
 
 def flow(prs, d, page):
-    """Chevron process diagram."""
+    """Chevron process diagram; variant=vertical gives a left-rail step list."""
+    if d.get("variant") == "vertical":
+        s = blank(prs); header(s, d["title"], page, d.get("kicker"))
+        steps = d["steps"]; rh = min(1.05, 4.25 / max(len(steps),1))
+        gradient_rect(s, 1.32, 2.45, 0.06, rh * len(steps) + 0.25 * (len(steps)-1) - 0.3, T["accent"], T["gold"])
+        for i, st in enumerate(steps):
+            y = 2.35 + i * (rh + 0.25)
+            circ = gradient_rect(s, 0.92, y + 0.05, 0.86, 0.86, T["accent"], T["gold"], shape=MSO_SHAPE.OVAL)
+            tf = circ.text_frame; tf.word_wrap = False
+            tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+            pp = tf.paragraphs[0]; pp.alignment = PP_ALIGN.CENTER; pp.text = str(i+1)
+            for r in pp.runs:
+                r.font.name = FONT; r.font.size = Pt(24); r.font.bold = True
+                r.font.color.rgb = RGBColor(0xFF,0xFF,0xFF)
+            box(s, 2.15, y, 3.1, 0.6, st["head"], 19, "accent", bold=True)
+            box(s, 5.35, y + 0.04, 7.2, rh, st["what"], 15, "ink", spacing=1.3)
+        if d.get("note"):
+            box(s, 0.7, 6.62, 11.93, 0.45, d["note"], 13, "muted")
+        return
     s = blank(prs); header(s, d["title"], page, d.get("kicker"))
     steps = d["steps"]; n = len(steps)
     total_w, gap = 11.93, 0.18
@@ -1057,9 +1152,11 @@ def bigstat(prs, d, page):
 
 
 def main():
-    global T, BRAND
+    global T, BRAND, SEED, LAYOUT
     data = json.load(open(sys.argv[1], encoding="utf-8"))
     BRAND = data.get("brand", "")
+    SEED = int(data.get("style_seed", 0))
+    LAYOUT = data.get("layout", "varied")
     T = dict(THEMES.get(data.get("theme", "wheat"), THEMES["wheat"]))
     # custom theme from a user template: {"theme_custom": {"accent":"#1F5C99", ...}}
     for k, v in (data.get("theme_custom") or {}).items():
