@@ -8,7 +8,8 @@ from pptx import Presentation
 from pptx.util import Emu
 
 EMU_IN = 914400
-PLACEHOLDERS = ("lorem", "placeholder", "todo", "xxx", "点击添加", "单击此处")
+PLACEHOLDERS = ("lorem", "placeholder", "todo", "xxx", "点击添加", "单击此处",
+                "thank you", "t h a n k", "待填写", "示例文本")
 
 def est_lines(text, width_in, size_pt):
     if not text.strip():
@@ -30,6 +31,80 @@ def check_sources(slides_json):
     for i, s in enumerate(data.get("slides", []), 1):
         if s.get("type") in DATA_TYPES and not (s.get("footer") or s.get("source")):
             issues.append(f"p{i}: data slide ({s.get('type')}) missing footer/source provenance")
+    return issues
+
+CN_NUM = {"一":1,"二":2,"两":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9,"十":10}
+COUNT_FIELD = {"kpi":"cards","hero_cards":"cards","flow":"steps","stairs":"steps",
+               "bullets":"points","toc":"items","bento":"cells","matrix":"cells",
+               "timeline":"items","pyramid":"layers","funnel":"stages",
+               "table":"rows","progress":"rows","chart_insight":"categories","chart":"categories"}
+
+def _cn_to_int(tok):
+    if tok.isdigit():
+        return int(tok)
+    if tok == "十":
+        return 10
+    if tok.startswith("十") and len(tok) == 2:
+        return 10 + CN_NUM.get(tok[1], 0)
+    if tok.endswith("十") and len(tok) == 2:
+        return CN_NUM.get(tok[0], 0) * 10
+    return CN_NUM.get(tok)
+
+def check_consistency(data):
+    """内容一致性：标题条目数 vs 实际条目、占比合计、donut 标注占比 vs 计算占比。"""
+    import re
+    issues = []
+    for i, s in enumerate(data.get("slides", []), 1):
+        title = s.get("title", "")
+        field = COUNT_FIELD.get(s.get("type"))
+        if field and isinstance(s.get(field), list):
+            m = re.search(r"([一二两三四五六七八九十\d]+)\s*(项|步|个|部分|条|类|种|象限|大)", title)
+            if m:
+                claimed = _cn_to_int(m.group(1))
+                actual = len(s[field])
+                if claimed and claimed != actual:
+                    issues.append(f"p{i}: title claims {claimed}{m.group(2)} but slide has {actual} {field} ('{title[:30]}')")
+        if s.get("type") == "table":
+            headers = s.get("headers", [])
+            for j, htxt in enumerate(headers):
+                if any(k in str(htxt) for k in ("占比", "比例", "份额")):
+                    total = 0.0; seen = 0
+                    for row in s.get("rows", []):
+                        if row and str(row[0]).strip() in ("合计", "总计", "总和"):
+                            continue
+                        if j < len(row):
+                            mm = re.search(r"([\d.]+)\s*%", str(row[j]))
+                            if mm:
+                                total += float(mm.group(1)); seen += 1
+                    if seen >= 2 and abs(total - 100) > 1.5:
+                        issues.append(f"p{i}: 占比列合计 {total:.1f}% != 100%")
+        if s.get("type") == "chart_insight" and s.get("chart") == "donut":
+            vals = (s.get("series") or [{}])[0].get("values", [])
+            cats = s.get("categories", [])
+            total = sum(vals) or 1
+            texts = [title] + list(s.get("insights", []))
+            for cat, v in zip(cats, vals):
+                real = v / total * 100
+                for txt in texts:
+                    if cat in txt:
+                        mm = re.search(r"([\d.]+)\s*%", txt)
+                        if mm and abs(float(mm.group(1)) - real) > 1.5:
+                            issues.append(f"p{i}: '{cat}' 标注 {mm.group(1)}% 与计算 {real:.1f}% 不符")
+                        break
+    return issues
+
+def check_source_rendered(prs, data):
+    """source 字段写了但页脚没画出来时警告（规则与实现脱节检测）。"""
+    issues = []
+    slides = list(prs.slides)
+    for i, s in enumerate(data.get("slides", []), 1):
+        src = s.get("source")
+        if not src or i > len(slides):
+            continue
+        texts = " ".join(sh.text_frame.text for sh in slides[i-1].shapes
+                         if sh.has_text_frame)
+        if str(src) not in texts and "数据来源" not in texts:
+            issues.append(f"p{i}: source '{src}' in slides.json but not rendered on slide")
     return issues
 
 def main(path, slides_json=None):
@@ -64,10 +139,17 @@ def main(path, slides_json=None):
                 for ph in PLACEHOLDERS:
                     if ph in low:
                         issues.append(f"p{i}: residual placeholder '{t[:30]}'")
+                import re as _re
+                if _re.fullmatch(r"要点\s*\d+", t.strip()):
+                    issues.append(f"p{i}: placeholder heading '{t.strip()}' (要点缺小标题)")
         if not texts:
             issues.append(f"p{i}: no text (empty slide?)")
     if slides_json:
         issues += check_sources(slides_json)
+        with open(slides_json, encoding="utf-8") as f:
+            _data = json.load(f)
+        issues += check_consistency(_data)
+        issues += check_source_rendered(prs, _data)
     if issues:
         print(f"{len(issues)} issue(s):")
         for s in issues:
