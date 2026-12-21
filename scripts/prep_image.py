@@ -27,4 +27,6 @@ def main():
     print(f"saved {args[1]} {im.size} blend={0 if crop_only else blend}")
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h","--help"):
+        print("用法: prep_image.py 输入图 输出图 [blend]"); sys.exit(0)
     main()

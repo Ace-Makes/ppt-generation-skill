@@ -60,4 +60,6 @@ def main(path):
     print(json.dumps(out, ensure_ascii=False, indent=1))
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h","--help"):
+        print("用法: read_template.py 模板.pptx"); sys.exit(0)
     main(sys.argv[1])
