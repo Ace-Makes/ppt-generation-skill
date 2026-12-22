@@ -88,7 +88,9 @@ def parse_num(v):
     return num
 
 def split_head(pt):
-    """要点拆小标题：冒号优先，其次首个标点前短语，最后截前 8 字。绝不返回占位标题。"""
+    """要点拆小标题：冒号优先，其次首个标点前短语。绝不返回占位标题，
+    也绝不把一句话从中间截断成半截词（2026-12-22 盲测：「退货区和发货区共」
+    +「用一条传送带」）。找不到自然断点时整句作标题、正文留空。"""
     pt = str(pt).strip()
     head, sep, rest = pt.partition("：")
     if not sep:
@@ -97,14 +99,12 @@ def split_head(pt):
         return head.strip(), rest.strip()
     for punct in ("，", ",", "。", "；", ";", "、"):
         h, sep, r = pt.partition(punct)
-        if sep and 2 <= len(h) <= 12 and r.strip():
+        if sep and 2 <= len(h) <= 16 and r.strip():
             return h.strip(), r.strip()
     m = re.search(r"[\d%]", pt)
     if m and 4 <= m.start() <= 10:
         return pt[:m.start()], pt[m.start():]
-    if len(pt) > 10:
-        return pt[:8], pt[8:].lstrip("，。；、 ")
-    return pt, pt
+    return pt, ""
 
 def blank(prs):
     s = prs.slides.add_slide(prs.slide_layouts[6])
@@ -396,8 +396,11 @@ def bullets(prs, d, page):
             card = rect(s, x, y, cw, chh, "card", shape=MSO_SHAPE.ROUNDED_RECTANGLE, line="gold")
             card.adjustments[0] = 0.07; add_shadow(card)
             gradient_rect(s, x, y, 0.14, chh, T["accent"], T["gold"])
-            box(s, x + 0.38, y + 0.14, cw - 0.65, 0.45, head, fit_size(head, cw - 0.7, hsize, 12), "accent", bold=True)
-            box(s, x + 0.38, y + 0.14 + hsize / 72 * 1.35, cw - 0.65, chh - 0.3 - hsize / 72 * 1.35, rest, bsize, "ink", spacing=1.25)
+            if rest:
+                box(s, x + 0.38, y + 0.14, cw - 0.65, 0.45, head, fit_size(head, cw - 0.7, hsize, 12), "accent", bold=True)
+                box(s, x + 0.38, y + 0.14 + hsize / 72 * 1.35, cw - 0.65, chh - 0.3 - hsize / 72 * 1.35, rest, bsize, "ink", spacing=1.25)
+            else:  # 无自然断点：整句作标题占满卡片，不截词、不重复
+                box(s, x + 0.38, y + 0.2, cw - 0.65, chh - 0.4, head, fit_size(head, (cw - 0.7) * 2, hsize, 12), "accent", bold=True, spacing=1.3)
         if d.get("note"):
             box(s, 0.7, 6.62, 11.93, 0.45, d["note"], 13, "muted")
         return
@@ -927,7 +930,11 @@ def compare(prs, d, page):
         psize = 15.5 if n_pt <= 4 else (14 if n_pt <= 6 else 12.5)
         y = 3.95
         for pt in col["points"]:
-            box(s, x + 0.45, y, 0.4, 0.4, col.get("mark", "✓" if hero else "✕"), 16,
+            # 默认中性圆点：✓/✕ 会把中性对比误读成一边全对一边全错
+            # （2026-12-22 盲测自建仓 vs 外包仓）。明确褒贬时传 verdict:true，
+            # 或每侧单独传 mark。
+            default_mark = ("✓" if hero else "✕") if d.get("verdict") else "•"
+            box(s, x + 0.45, y, 0.4, 0.4, col.get("mark", default_mark), 16,
                 (C("on_accent") if "on_accent" in T else RGBColor(0x2B,0x1A,0x08)) if hero else C("accent"), bold=True)
             box(s, x + 0.88, y + 0.02, 4.45, pstep, pt, fit_size(pt, 4.4, psize, 11), tc)
             y += pstep
